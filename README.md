@@ -7,6 +7,14 @@
 
 🔗 **在线演示**：<https://blacksheepxu.github.io/ai-interview-prep/>
 
+<p align="center">
+  <img src="docs/img/diagram.png" alt="Agent Loop 交互图表（archify）" width="88%">
+</p>
+<p align="center">
+  <img src="docs/img/dashboard.png" alt="总览与学习进度" width="49%">
+  <img src="docs/img/cram.png" alt="考前速览 · 必学点一句话清单" width="49%">
+</p>
+
 > English intro below · [English](#english)
 
 ---
@@ -86,7 +94,7 @@ npm test        # 等价于 node scripts/check.js
 
 ## 📄 协议
 
-[MIT](LICENSE)
+[MIT](LICENSE)；图表运行时与字体等第三方组件的许可声明见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 
 ---
 
