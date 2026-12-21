@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  *{box-sizing:border-box;margin:0}
+  body{font:14px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f6f7fb;color:#1e2430;padding:18px}
+  h1{font-size:17px;margin-bottom:4px}
+  .sub{color:#5b6472;font-size:12.5px;margin-bottom:14px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:760px){.grid{grid-template-columns:1fr}}
+  .panel{background:#fff;border:1px solid #e5e8ef;border-radius:10px;padding:12px 14px;margin-bottom:12px}
+  .panel h2{font-size:12.5px;color:#5b6472;margin-bottom:10px}
+  .ctl{margin-bottom:10px}
+  .ctl label{display:flex;justify-content:space-between;font-size:12.5px;color:#374151}
+  .ctl label b{color:#2563eb}
+  input[type=range]{width:100%;accent-color:#2563eb}
+  .big{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+  .card{flex:1;min-width:140px;background:#fbfcfe;border:1px solid #e5e8ef;border-radius:10px;padding:10px 14px}
+  .card b{display:block;font-size:20px;color:#1e2430}
+  .card span{font-size:11.5px;color:#5b6472}
+  .card.hot b{color:#dc2626}
+  .card.good b{color:#16a34a}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  td,th{padding:4px 6px;border-bottom:1px dashed #eef1f7;text-align:right;font-variant-numeric:tabular-nums}
+  td:first-child,th:first-child{text-align:left}
+  th{color:#5b6472;font-weight:600}
+  .bar2{display:flex;height:26px;border-radius:6px;overflow:hidden;font-size:11px;color:#fff;margin:8px 0 4px}
+  .bar2 div{display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden}
+  .formula{font:11.5px/1.6 ui-monospace,Menlo,monospace;color:#5b6472;background:#f8fafc;border-radius:8px;padding:8px 10px;margin-top:8px}
+  .asm div,.tips div{border:1px solid #fde68a;border-radius:8px;padding:6px 10px;font-size:12.5px;margin-top:6px}
+  .asm div{background:#f8fafc;border-color:#e5e8ef;color:#374151}
+</style>
+</head>
+<body>
+<h1>💰 Token 成本计算器</h1>
+<div class="sub">拖动滑块实时试算月成本（单价单位：元 / 百万 token）—— 重点感受：轮数、系统提示、输出长度、缓存折扣，哪个最影响账单</div>
+<div class="grid">
+  <div class="panel"><h2>业务规模</h2>
+    <div class="ctl"><label>日活用户 DAU <b id="v-dau"></b></label><input type="range" id="dau" min="100" max="50000" step="100" value="5000"></div>
+    <div class="ctl"><label>每人每天会话数 <b id="v-sess"></b></label><input type="range" id="sess" min="1" max="10" value="3"></div>
+    <div class="ctl"><label>每会话轮数 <b id="v-round"></b></label><input type="range" id="round" min="1" max="30" value="10"></div>
+  </div>
+  <div class="panel"><h2>调用参数</h2>
+    <div class="ctl"><label>系统提示 token（稳定前缀） <b id="v-sys"></b></label><input type="range" id="sys" min="500" max="20000" step="100" value="3000"></div>
+    <div class="ctl"><label>用户输入 / 轮 <b id="v-uin"></b></label><input type="range" id="uin" min="100" max="2000" step="50" value="400"></div>
+    <div class="ctl"><label>模型输出 / 轮 <b id="v-uout"></b></label><input type="range" id="uout" min="100" max="4000" step="50" value="800"></div>
+    <div class="ctl"><label>输入单价（元 / 百万 token） <b id="v-pin"></b></label><input type="range" id="pin" min="1" max="60" value="8"></div>
+    <div class="ctl"><label>输出单价 = 输入 × <b id="v-mul"></b></label><input type="range" id="mul" min="1" max="8" value="4"></div>
+    <div class="ctl"><label>缓存读取价 = 输入价 × <b id="v-cache"></b></label><input type="range" id="cache" min="5" max="100" value="15"></div>
+    <div class="ctl"><label>缓存写入价 = 输入价 × <b id="v-cwrite"></b></label><input type="range" id="cwrite" min="100" max="200" value="100"></div>
+  </div>
+</div>
+<div class="panel"><h2>💰 月成本（无缓存 vs 开 prompt caching）</h2>
+  <div class="big">
+    <div class="card hot"><b id="m-nocache"></b><span>无缓存 · 月成本</span></div>
+    <div class="card good"><b id="m-cache"></b><span>开 prompt caching · 月成本</span></div>
+    <div class="card"><b id="m-save"></b><span>缓存省下 · 每月</span></div>
+    <div class="card"><b id="m-hit"></b><span>缓存命中率（按输入 token）</span></div>
+  </div>
+  <div class="bar2" id="bar"></div>
+  <div style="font-size:11.5px;color:#5b6472">开缓存后的成本构成：浅蓝 = 缓存读 · 蓝 = 未命中的输入（按写入价）· 橙 = 输出</div>
+  <div class="formula" id="formula"></div>
+</div>
+<div class="panel"><h2>逐轮拆解（单个会话，看钱花在哪）</h2><table id="turns"></table></div>
+<div class="panel"><h2>计算假设（缓存怎么算命中）</h2><div class="asm">
+  <div>① API 无状态：第 t 轮输入 = 系统提示 + (t−1)×(用户输入+回复) + 本轮用户输入，历史每轮都要重发</div>
+  <div>② 能命中缓存的只有「上一轮请求的全部输入」（与本轮完全相同的前缀，且不低于厂商的最小前缀长度）；本轮新增的「上一轮回复 + 本轮输入」按未命中计</div>
+  <div>③ 保守假设：首轮不命中（未计入系统提示的跨会话复用），且各轮间隔都在缓存有效期内</div>
+  <div>④ 命中部分按读取价、未命中部分按写入价计费；不同厂商的价格档位不同，以官网为准</div>
+</div></div>
+<div class="panel"><h2>💡 降本提示（根据当前参数自动生成）</h2><div class="tips" id="tips"></div></div>
+<script>
+(function(){
+  const $=id=>document.getElementById(id);
+  const ids=["dau","sess","round","sys","uin","uout","pin","mul","cache","cwrite"];
+  const MIN_PREFIX=1024; // 多数厂商的可缓存最小前缀（token）
+  function fmt(n){return n>=1e8?(n/1e8).toFixed(2)+"亿":n>=1e6?(n/1e4).toFixed(0)+"万":n>=1e4?(n/1e4).toFixed(2)+"万":Math.round(n).toLocaleString();}
+  const num=n=>n.toLocaleString();
+  function compute(v){
+    const pout=v.pin*v.mul, cr=v.cache/100, cw=v.cwrite/100;
+    const turns=[]; let prev=0;
+    for(let t=1;t<=v.round;t++){
+      const input=v.sys+(t-1)*(v.uin+v.uout)+v.uin;   // 本轮要发送的全部输入
+      const hit=prev>=MIN_PREFIX?prev:0;                // 命中 = 上一轮请求的全部输入
+      const miss=input-hit;                             // 未命中 = 上一轮回复 + 本轮输入
+      turns.push({t,input,hit,miss,
+        cN:(input*v.pin+v.uout*pout)/1e6,               // 单价是「元/百万 token」，所以除以 1e6
+        cR:hit*v.pin*cr/1e6, cM:miss*v.pin*cw/1e6, cO:v.uout*pout/1e6});
+      prev=input;
+    }
+    const sum=k=>turns.reduce((n,x)=>n+x[k],0);
+    return {pout,turns,inSum:sum("input"),hitSum:sum("hit"),missSum:sum("miss"),
+      cN:sum("cN"),cR:sum("cR"),cM:sum("cM"),cO:sum("cO"),cC:sum("cR")+sum("cM")+sum("cO")};
+  }
+  function calc(){
+    const v={};ids.forEach(i=>v[i]=+$(i).value);
+    ids.forEach(i=>{$("v-"+i).textContent=v[i]+((i==="cache"||i==="cwrite")?"%":"");});
+    const r=compute(v), convs=v.dau*v.sess*30;
+    const mN=r.cN*convs, mC=r.cC*convs;
+    $("m-nocache").textContent="¥"+fmt(mN);
+    $("m-cache").textContent="¥"+fmt(mC);
+    $("m-save").textContent="¥"+fmt(mN-mC);
+    $("m-hit").textContent=r.inSum?Math.round(r.hitSum/r.inSum*100)+"%":"—";
+    const tot=r.cC, pR=Math.round(r.cR/tot*100), pO=Math.round(r.cO/tot*100);
+    $("bar").innerHTML=`<div style="width:${pR}%;background:#0ea5e9">缓存读 ${pR}%</div><div style="width:${100-pR-pO}%;background:#3b82f6">未命中输入 ${100-pR-pO}%</div><div style="flex:1;background:#f59e0b">输出 ${pO}%</div>`;
+    const last=v.round;
+    const pick=[...new Set([1,Math.round(last/4),Math.round(last/2),Math.round(last*3/4),last])].filter(t=>t>=1&&t<=last).sort((a,b)=>a-b);
+    const row=(name,a,b,c,d,e)=>`<tr><td>${name}</td><td>${a}</td><td>${b}</td><td>${c}</td><td>${d}</td><td>${e}</td></tr>`;
+    $("turns").innerHTML=`<tr><th>轮次</th><th>本轮输入</th><th>其中命中缓存</th><th>未命中</th><th>成本·无缓存</th><th>成本·开缓存</th></tr>`+
+      pick.map(t=>{const x=r.turns[t-1];return row("第 "+t+" 轮",num(x.input),num(x.hit),num(x.miss),x.cN.toFixed(4),(x.cR+x.cM+x.cO).toFixed(4));}).join("")+
+      row("<b>单会话合计</b>","<b>"+num(r.inSum)+"</b>","<b>"+num(r.hitSum)+"</b>","<b>"+num(r.missSum)+"</b>","<b>"+r.cN.toFixed(4)+"</b>","<b>"+r.cC.toFixed(4)+"</b>");
+    $("formula").textContent=`第 t 轮输入 = ${v.sys} + (t−1)×(${v.uin}+${v.uout}) + ${v.uin}；命中 = 上一轮输入（≥ ${MIN_PREFIX} token 才缓存）；单价：输入 ¥${v.pin}/M、输出 ¥${r.pout}/M；月成本 = 单会话成本 × ${v.dau} DAU × ${v.sess} 会话 × 30 天（= ${num(convs)} 场会话）`;
+    const tips=[], hitRate=r.hitSum/r.inSum, outShare=r.cO/r.cC, day=v.dau*v.sess;
+    if(v.sys<MIN_PREFIX) tips.push(`系统提示不足 ${MIN_PREFIX} token：首轮没有可缓存的前缀，缓存只能从第 2 轮开始起作用`);
+    if(hitRate<0.5) tips.push(`缓存命中率只有 ${Math.round(hitRate*100)}%：轮数少或单轮太短时，能复用的历史本来就少`);
+    if(v.cache>30) tips.push("缓存读价偏高：主流厂商的读价多在输入价的 10%~25%（OpenAI 默认 50%，更长保留档折扣更大）");
+    if(v.cwrite>100) tips.push("开启了写入加价（Anthropic 的 5 分钟档是 125%）：未命中部分更贵，命中率低时可能得不偿失");
+    if(outShare>0.35) tips.push(`输出占了 ${Math.round(outShare*100)}% 的成本：缓存对输出无效——压缩输出长度、换更便宜的模型才管用`);
+    if(v.sys>8000) tips.push(`系统提示 ${num(v.sys)} token：每一轮（包括命中缓存的读）都在为它付费，考虑精简或改成按需检索加载`);
+    if(v.round>15) tips.push(`轮数 ${v.round} 轮：每轮输入线性增长，累计输入随轮数平方增长——上滚动摘要/截断，成本结构会完全不同`);
+    if(day>30000) tips.push(`日会话 ${fmt(day)} 场：这个量级值得把评测、报告类离线任务接到批处理 API（通常约 5 折）`);
+    if(!tips.length) tips.push("当前参数比较健康：保持看板监控，成本突变早发现");
+    $("tips").innerHTML=tips.map(t=>"<div>💡 "+t+"</div>").join("");
+  }
+  ids.forEach(i=>$(i).oninput=calc);
+  calc();
+})();
+</script>
+</body>
+</html>

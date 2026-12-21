@@ -1,0 +1,245 @@
+{
+  "schema_version": 1,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Agent Loop：感知 → 推理 → 行动 → 观察",
+    "quality_profile": "showcase",
+    "viewBox": [
+      900,
+      840
+    ],
+    "views": [
+      {
+        "id": "loop-main",
+        "label": "循环主链",
+        "focus": [
+          "user",
+          "chat",
+          "llm",
+          "exec",
+          "backfill"
+        ],
+        "note": "工具调用的一轮循环：模型出意图，代码执行，结果回填。"
+      },
+      {
+        "id": "guard-path",
+        "label": "护栏与熔断",
+        "focus": [
+          "llm",
+          "guard",
+          "blocked"
+        ],
+        "note": "危险操作审批、步数上限与死循环检测。"
+      }
+    ],
+    "animation": "trace"
+  },
+  "lanes": [
+    {
+      "id": "ui",
+      "label": "用户界面"
+    },
+    {
+      "id": "agent",
+      "label": "Agent 运行时"
+    },
+    {
+      "id": "tools",
+      "label": "工具执行"
+    },
+    {
+      "id": "policy",
+      "label": "策略边界"
+    },
+    {
+      "id": "exceptions",
+      "label": "异常处理",
+      "variant": "exception"
+    },
+    {
+      "id": "trace",
+      "label": "可观测"
+    }
+  ],
+  "mainPath": [
+    "user",
+    "chat",
+    "llm",
+    "exec",
+    "backfill"
+  ],
+  "nodes": [
+    {
+      "id": "user",
+      "lane": "ui",
+      "col": 0,
+      "type": "external",
+      "label": "用户",
+      "sublabel": "下达任务"
+    },
+    {
+      "id": "chat",
+      "lane": "ui",
+      "col": 1,
+      "type": "frontend",
+      "label": "会话界面",
+      "sublabel": "消息 + 上下文"
+    },
+    {
+      "id": "final",
+      "lane": "ui",
+      "col": 5,
+      "type": "backend",
+      "label": "最终回答",
+      "sublabel": "无工具调用 → 退出循环"
+    },
+    {
+      "id": "llm",
+      "lane": "agent",
+      "col": 2,
+      "type": "backend",
+      "label": "LLM 推理",
+      "sublabel": "决策：调工具还是回答",
+      "tag": "循环心跳"
+    },
+    {
+      "id": "backfill",
+      "lane": "agent",
+      "col": 4,
+      "type": "database",
+      "label": "结果回填",
+      "sublabel": "role=tool 入上下文",
+      "width": 100
+    },
+    {
+      "id": "guard",
+      "lane": "policy",
+      "col": 1,
+      "type": "security",
+      "label": "护栏 / 审批",
+      "sublabel": "白名单 + 人工审批",
+      "width": 104
+    },
+    {
+      "id": "blocked",
+      "lane": "exceptions",
+      "col": 3,
+      "type": "security",
+      "label": "熔断 / 暂停",
+      "sublabel": "步数上限 · 死循环检测",
+      "width": 104
+    },
+    {
+      "id": "exec",
+      "lane": "tools",
+      "col": 3,
+      "type": "messagebus",
+      "label": "工具执行",
+      "sublabel": "解析 arguments 并执行",
+      "width": 110
+    }
+  ],
+  "edges": [
+    {
+      "id": "user-chat",
+      "from": "user",
+      "to": "chat",
+      "variant": "default"
+    },
+    {
+      "id": "chat-llm",
+      "from": "chat",
+      "to": "llm",
+      "label": "任务 + 上下文",
+      "variant": "emphasis",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelDx": -8
+    },
+    {
+      "id": "llm-exec",
+      "from": "llm",
+      "to": "exec",
+      "label": "tool_calls 意图",
+      "variant": "emphasis",
+      "labelDy": 12
+    },
+    {
+      "id": "exec-backfill",
+      "from": "exec",
+      "to": "backfill",
+      "label": "执行结果",
+      "variant": "emphasis"
+    },
+    {
+      "id": "backfill-llm",
+      "from": "backfill",
+      "to": "llm",
+      "label": "继续下一轮",
+      "role": "return"
+    },
+    {
+      "id": "llm-final",
+      "from": "llm",
+      "to": "final",
+      "label": "最终回答",
+      "variant": "emphasis",
+      "route": "up-channel",
+      "fromSide": "top",
+      "toSide": "top",
+      "labelAt": [
+        620,
+        89
+      ]
+    },
+    {
+      "id": "llm-guard",
+      "from": "llm",
+      "to": "guard",
+      "label": "危险操作？",
+      "variant": "security",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "route": "drop",
+      "labelSegment": 1
+    },
+    {
+      "id": "guard-blocked",
+      "from": "guard",
+      "to": "blocked",
+      "label": "拒绝 / 暂停",
+      "variant": "security",
+      "role": "error",
+      "labelDy": 15
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "循环主体",
+      "items": [
+        "模型只输出「调用意图」，执行永远在你的代码里",
+        "结果以 role=tool 回填，tool_call_id 必须对应",
+        "没有工具调用的那条消息就是最终回答"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "护栏与熔断",
+      "items": [
+        "危险操作走人工审批（HITL）",
+        "步数、token、成本三重上限",
+        "拒绝结果回填后，模型可以换路径重试"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "可观测",
+      "items": [
+        "每步 LLM 调用与工具执行都记 trace",
+        "排查 agent 问题从 trace 开始",
+        "trace 也是 eval 与回归测试的基础"
+      ]
+    }
+  ]
+}

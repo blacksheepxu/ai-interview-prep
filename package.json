@@ -1,0 +1,21 @@
+{
+  "name": "ai-interview-prep",
+  "version": "1.0.0",
+  "description": "AI 岗位面试复习中心 — 面向 Agent 工程师 / AI 全栈开发工程师的面试备考单页应用：107 个技能点、模拟自测、错题本、面试官模式与 12 个交互可视化。零依赖 vanilla JS，纯静态。",
+  "license": "MIT",
+  "scripts": {
+    "test": "node scripts/check.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/blacksheepxu/ai-interview-prep.git"
+  },
+  "keywords": [
+    "llm",
+    "agent",
+    "rag",
+    "interview-preparation",
+    "study-notes",
+    "vanilla-javascript"
+  ]
+}

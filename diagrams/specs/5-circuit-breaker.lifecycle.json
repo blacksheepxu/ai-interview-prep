@@ -1,0 +1,241 @@
+{
+  "schema_version": 1,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "模型故障降级：熔断器生命周期",
+    "quality_profile": "standard",
+    "viewBox": [
+      980,
+      700
+    ],
+    "views": [
+      {
+        "id": "breaker-rail",
+        "label": "熔断主链",
+        "focus": [
+          "healthy",
+          "degraded",
+          "open",
+          "recovered"
+        ],
+        "note": "从正常到熔断再到恢复的主状态链。"
+      },
+      {
+        "id": "fallback-path",
+        "label": "降级与兜底",
+        "focus": [
+          "open",
+          "fallback",
+          "blackout"
+        ],
+        "note": "备用模型也故障时的完全降级路径。"
+      },
+      {
+        "id": "probe-path",
+        "label": "半开试探",
+        "focus": [
+          "open",
+          "probing",
+          "recovered",
+          "fallback"
+        ],
+        "note": "小流量探测成功才关闭熔断，防雪崩。"
+      }
+    ],
+    "animation": "trace"
+  },
+  "lanes": [
+    {
+      "id": "main",
+      "label": "熔断主链"
+    },
+    {
+      "id": "degr",
+      "label": "降级与探测"
+    }
+  ],
+  "states": [
+    {
+      "id": "healthy",
+      "type": "start",
+      "label": "正常服务",
+      "sublabel": "主模型",
+      "lane": "main",
+      "col": 0,
+      "step": "01"
+    },
+    {
+      "id": "degraded",
+      "type": "active",
+      "label": "错误率上升",
+      "sublabel": "连续失败 / 超时",
+      "lane": "main",
+      "col": 1,
+      "step": "02"
+    },
+    {
+      "id": "open",
+      "type": "decision",
+      "label": "熔断打开",
+      "sublabel": "全量切备用",
+      "lane": "main",
+      "col": 2,
+      "step": "03"
+    },
+    {
+      "id": "recovered",
+      "type": "success",
+      "label": "恢复",
+      "sublabel": "关闭熔断",
+      "lane": "main",
+      "col": 4,
+      "step": "04"
+    },
+    {
+      "id": "blackout",
+      "type": "failure",
+      "label": "完全降级",
+      "sublabel": "排队 + 核心功能",
+      "lane": "degr",
+      "col": 0,
+      "tag": "备用也故障"
+    },
+    {
+      "id": "probing",
+      "type": "waiting",
+      "label": "半开试探",
+      "sublabel": "小流量验证",
+      "lane": "main",
+      "col": 3
+    },
+    {
+      "id": "fallback",
+      "type": "active",
+      "label": "备用模型",
+      "sublabel": "能力相近 · 兼容测试",
+      "lane": "degr",
+      "col": 2,
+      "tag": "响应 header 打标"
+    }
+  ],
+  "transitions": [
+    {
+      "id": "t-degrade",
+      "from": "healthy",
+      "to": "degraded",
+      "label": "错误率超阈值",
+      "labelDy": -25
+    },
+    {
+      "id": "t-open",
+      "from": "degraded",
+      "to": "open",
+      "label": "熔断器打开",
+      "labelDy": -25
+    },
+    {
+      "id": "t-probe-open",
+      "from": "open",
+      "to": "probing",
+      "label": "定时半开探测",
+      "labelDy": -26
+    },
+    {
+      "id": "t-recover",
+      "from": "probing",
+      "to": "recovered",
+      "label": "探测成功 → 关闭熔断",
+      "variant": "emphasis",
+      "labelDy": -26
+    },
+    {
+      "id": "t-switch",
+      "from": "open",
+      "to": "fallback",
+      "label": "切换流量",
+      "variant": "emphasis",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "channelY": 260,
+      "labelSegment": 1,
+      "labelDy": 14
+    },
+    {
+      "id": "t-back",
+      "from": "probing",
+      "to": "fallback",
+      "label": "探测失败 → 继续熔断",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "via": [
+        [
+          556,
+          240
+        ],
+        [
+          710,
+          240
+        ]
+      ],
+      "labelSegment": 0,
+      "labelDx": 65
+    },
+    {
+      "id": "t-probe-blackout",
+      "from": "blackout",
+      "to": "probing",
+      "label": "进入恢复探测",
+      "variant": "dashed",
+      "fromSide": "top",
+      "toSide": "left",
+      "via": [
+        [
+          402,
+          225
+        ],
+        [
+          497,
+          225
+        ]
+      ]
+    },
+    {
+      "id": "t-blackout",
+      "from": "fallback",
+      "to": "blackout",
+      "label": "备用也故障",
+      "variant": "security",
+      "labelDy": 24
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "目标：用户无感",
+      "items": [
+        "降级链在用户侧只表现为「稍慢」",
+        "响应 header 打标所用模型，便于事后分析",
+        "切换前对多模型做兼容测试"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "半开试探",
+      "items": [
+        "定时放小流量探测主模型",
+        "成功则关闭熔断恢复全量",
+        "失败回到熔断状态，防雪崩"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "完全降级",
+      "items": [
+        "备用也故障 → 排队 + 核心功能",
+        "是 failure 态，但保留回到探测的路径",
+        "宁可降级，不可全挂"
+      ]
+    }
+  ]
+}

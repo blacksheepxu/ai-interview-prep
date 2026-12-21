@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  *{box-sizing:border-box;margin:0}
+  body{font:14px/1.7 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f6f7fb;color:#1e2430;padding:18px}
+  h1{font-size:17px;margin-bottom:4px}
+  .sub{color:#5b6472;font-size:12.5px;margin-bottom:14px}
+  .panel{background:#fff;border:1px solid #e5e8ef;border-radius:10px;padding:12px 14px;margin-bottom:12px}
+  .panel h2{font-size:12.5px;color:#5b6472;margin-bottom:8px;font-weight:600;letter-spacing:.02em}
+  .panel .sub{margin:6px 0 0}
+  .row{display:flex;gap:6px;flex-wrap:wrap;min-height:38px;align-items:center}
+  .tok{padding:5px 12px;border-radius:8px;font-weight:700;font-size:15px;border:1px solid transparent}
+  .tok.prompt{background:#eff6ff;color:#2563eb;border-color:#bfdbfe}
+  .tok.old{background:#f2f4f9;color:#5b6472;border-color:#e5e8ef}
+  .tok.cur{background:#fff7ed;color:#c2410c;border-color:#fdba74;animation:pop .35s}
+  .tok.ghost{background:none;color:#c3c9d4;border:1px dashed #d8dde8}
+  @keyframes pop{0%{transform:scale(.6)}100%{transform:scale(1)}}
+  .kvchip{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:6px;font:11px ui-monospace,Menlo,monospace;margin:0 4px 4px 0}
+  .kv{color:#6d28d9;background:#f3e8ff;border:1px solid #ddd6fe}
+  .vc{color:#0e7490;background:#ecfeff;border:1px solid #a5f3fc}
+  .kvchip.new{outline:2px solid #f97316}
+  .bars{display:flex;align-items:flex-end;gap:5px;height:64px;margin-top:4px}
+  .bar{width:40px;background:linear-gradient(180deg,#818cf8,#6366f1);border-radius:4px 4px 0 0;position:relative;transition:height .3s}
+  .bar.anchor{background:linear-gradient(180deg,#fb923c,#ea580c)}
+  .bar span{position:absolute;top:-18px;left:-4px;right:-4px;text-align:center;font-size:10px;color:#5b6472}
+  .bar b{position:absolute;bottom:-18px;left:0;right:0;text-align:center;font-size:11px}
+  .stats{display:flex;gap:12px;flex-wrap:wrap}
+  .stat{background:#fbfcfe;border:1px solid #e5e8ef;border-radius:8px;padding:8px 14px;font-size:12.5px}
+  .stat b{display:block;font-size:17px;color:#2563eb}
+  .stat b.ok{color:#16a34a}
+  .stat small{display:block;font-size:11px;color:#5b6472}
+  .btns{display:flex;gap:10px;margin:4px 0 12px;flex-wrap:wrap}
+  button{border:0;background:#2563eb;color:#fff;border-radius:8px;padding:8px 18px;font-size:13.5px;font-weight:600;cursor:pointer}
+  button.gray{background:#eef1f7;color:#1e2430}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .log{font:11.5px/1.6 ui-monospace,Menlo,monospace;color:#5b6472;max-height:130px;overflow-y:auto}
+  .log div{padding:1px 0;border-bottom:1px dashed #eef1f7}
+  .note{background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:8px 12px;font-size:12.5px;margin-top:10px}
+</style>
+</head>
+<body>
+<h1>🧠 KV Cache 逐步生成动画</h1>
+<div class="sub">先 Prefill 处理提示词，再逐步 Decode：每一步只有「上一步刚输出的 token」需要算 K/V，其余全部读缓存</div>
+<div class="btns">
+  <button id="btn-step">⏭ 下一步</button>
+  <button id="btn-auto" class="gray">▶ 自动播放</button>
+  <button id="btn-reset" class="gray">↺ 重置</button>
+</div>
+<div class="panel"><h2>① 生成序列（🟦 提示词 · 🟧 本步刚输出 · ⬜ 待生成）</h2><div class="row" id="tokens"></div></div>
+<div class="panel"><h2>② KV Cache：每个 token 的 K/V 只算一次，之后一直读缓存（当前 <span id="cacheN">0</span> 条）</h2>
+  <div class="row" id="cache"></div><div class="sub" id="cacheHint"></div></div>
+<div class="panel"><h2>③ 本步注意力：锚点 token 的 Q × 所有已缓存的 K → softmax（权重不缓存，每步现算）</h2>
+  <div class="bars" id="bars"></div><div style="height:20px"></div></div>
+<div class="panel"><h2>④ 计算量对比（按 K/V 的计算次数）</h2><div class="stats" id="stats"></div>
+  <div class="note">💡 Prefill 一次性并行算完整段提示词，决定<b>首 token 时间（TTFT）</b>；Decode 每步只算 1 个新 token 的 K/V，决定<b>后续吐字速度</b>。提示词越长，首字越慢。</div></div>
+<div class="panel"><h2>⑤ 日志</h2><div class="log" id="log"></div></div>
+<script>
+(function(){
+  const PROMPT=["猫","坐","在"], GEN=["垫","子","上","。"];
+  const ALL=[...PROMPT,...GEN];
+  const KB_PER_TOK=128;   // 示意值：32 层 · 8 个 KV 头 · head_dim 128 · FP16
+  // 第 s 步：锚点 token 对全部已缓存 K（含自己）的注意力权重，softmax 后和为 1（数值为示意）
+  const W={1:[0.30,0.42,0.28],2:[0.22,0.31,0.21,0.26],3:[0.14,0.20,0.16,0.27,0.23],4:[0.10,0.13,0.12,0.19,0.21,0.25]};
+  let step=0, timer=null;
+  const $=id=>document.getElementById(id);
+  function log(m){const d=document.createElement("div");d.textContent="› "+m;$("log").prepend(d);}
+  const cacheN=()=>step===0?0:PROMPT.length+step-1;              // 缓存里的 K/V 条数
+  const newKV=()=>step===0?0:step===1?PROMPT.length:1;           // 本步新算的 K/V
+  const cumKV=()=>step===0?0:PROMPT.length+(step-1);             // 有缓存：累计要算
+  const noCache=()=>step*(PROMPT.length-1)+step*(step+1)/2;      // 无缓存：每步重算全部，Σ(提示词长度+步数−1)
+  function render(){
+    $("btn-step").textContent=step===0?"⏭ 下一步：Prefill":step<GEN.length?"⏭ 下一步：Decode":"✓ 生成完毕";
+    $("btn-step").disabled=step>=GEN.length;
+    $("tokens").innerHTML=ALL.map((t,i)=>{
+      const g=i-PROMPT.length;
+      const cls=g<0?"prompt":g<step?(g===step-1?"cur":"old"):"ghost";
+      return `<span class="tok ${cls}">${t}</span>`;
+    }).join("");
+    const n=cacheN();
+    $("cacheN").textContent=n;
+    $("cache").innerHTML=n?ALL.slice(0,n).map((t,i)=>
+      `<span class="kvchip${i===n-1&&step>=2?" new":""}"><span class="kv">K(${t})</span><span class="vc">V(${t})</span></span>`).join("")
+      :'<span style="color:#c3c9d4;font-size:12.5px">（空）</span>';
+    $("cacheHint").textContent=step===0?"":step>=GEN.length
+      ?`提示：刚输出的「${GEN[step-1]}」的 K/V 还没算 —— 只有继续生成下一步时才需要它`
+      :(step>=2?`橙色描边 = 本步新追加的那一条`:"");
+    $("bars").innerHTML=step===0?'<span style="color:#c3c9d4;font-size:12.5px">（Prefill 后展示）</span>'
+      :ALL.slice(0,n).map((t,i)=>`<div class="bar${i===n-1?" anchor":""}" style="height:${Math.max(6,W[step][i]*100)}%"><span>${Math.round(W[step][i]*100)}%</span><b>${t}</b></div>`).join("");
+    $("stats").innerHTML=
+      `<div class="stat"><b>${step}</b>已输出 token</div>
+       <div class="stat"><b>${newKV()} 个</b>本步新算 K/V</div>
+       <div class="stat"><b>${cumKV()} 个</b>有缓存：累计计算</div>
+       <div class="stat"><b>${noCache()} 个</b>无缓存：累计计算</div>
+       <div class="stat"><b class="ok">${noCache()-cumKV()} 个</b>累计省去</div>
+       <div class="stat"><b>${n*KB_PER_TOK} KB</b>KV cache 显存<small>按 ${KB_PER_TOK}KB/token 示意</small></div>`;
+  }
+  function doStep(){
+    if(step>=GEN.length)return;
+    step++;
+    const out=GEN[step-1];
+    if(step===1){
+      log(`Prefill：并行计算 ${PROMPT.length} 个提示词 token 的 K/V → 写入缓存；末位「在」的 Q 对这 ${PROMPT.length} 个 K 做注意力 → 输出「${out}」。这一步有无缓存都要全算，省 0 个`);
+    }else{
+      const n=cacheN(), anchor=ALL[n-1];
+      log(`Decode：只算上一步输出的「${anchor}」的 K/V（1 个）→ 追加进缓存（现 ${n} 条）；「${anchor}」的 Q 对 ${n} 个缓存 K 做注意力 → 输出「${out}」。本步无缓存要重算 ${n} 个，省 ${n-1} 个`);
+    }
+    if(step===GEN.length) log(`生成完毕：${ALL.length} 个 token 的 K/V 一共只算了 ${cumKV()} 次；无缓存要算 ${noCache()} 次`);
+    render();
+  }
+  function stopAuto(){if(timer){clearInterval(timer);timer=null;$("btn-auto").textContent="▶ 自动播放";}}
+  $("btn-step").onclick=()=>{stopAuto();doStep();};
+  $("btn-reset").onclick=()=>{stopAuto();step=0;$("log").innerHTML="";log(`提示词 ${PROMPT.length} 个 token 待处理。点「下一步」开始 Prefill`);render();};
+  $("btn-auto").onclick=()=>{
+    if(timer){stopAuto();return;}
+    if(step>=GEN.length){step=0;render();}
+    $("btn-auto").textContent="⏸ 暂停";
+    timer=setInterval(()=>{doStep();if(step>=GEN.length)stopAuto();},1100);
+  };
+  log(`提示词 ${PROMPT.length} 个 token 待处理。点「下一步」开始 Prefill`);
+  render();
+})();
+</script>
+</body>
+</html>

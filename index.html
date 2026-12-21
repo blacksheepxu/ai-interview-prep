@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 岗位面试复习中心</title>
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="icon-btn" id="menu-btn" title="菜单（移动端）">☰</button>
+  <button class="brand" id="home-btn" title="回到总览">📚 <span>AI 岗位面试复习中心</span></button>
+  <div class="search-wrap">
+    <input id="search" type="search" placeholder="搜索技能点、关键词…（Ctrl+K）" autocomplete="off">
+    <kbd>Esc</kbd> 清除
+  </div>
+  <div class="mode-switch" id="mode-switch" title="自测模式：只显示标题，先自己回忆再揭晓">
+    <button id="mode-learn" class="active">📖 学习</button>
+    <button id="mode-test">🎯 自测</button>
+  </div>
+  <button class="icon-btn" id="theme-btn" title="切换深色/浅色">🌙</button>
+  <button class="icon-btn" id="print-btn" title="打印 / 导出 PDF（自动展开全部折叠）">🖨</button>
+</header>
+<div class="layout">
+  <nav id="sidebar" class="sidebar"></nav>
+  <div class="drawer-mask" id="drawer-mask"></div>
+  <main id="main"></main>
+</div>
+<script src="js/data-guide1.js"></script>
+<script src="js/data-guide2.js"></script>
+<script src="js/data-guide3.js"></script>
+<script src="js/data-deepdive.js"></script>
+<script src="js/data-diagrams.js"></script>
+<script src="js/data-interview.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

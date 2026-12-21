@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  *{box-sizing:border-box;margin:0}
+  body{font:13.5px/1.65 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f6f7fb;color:#1e2430;padding:16px}
+  h1{font-size:16.5px;margin-bottom:4px}
+  .sub{color:#5b6472;font-size:12.5px;margin-bottom:12px}
+  .btns{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+  button{border:0;background:#2563eb;color:#fff;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer}
+  button.gray{background:#eef1f7;color:#1e2430}
+  button.stop{background:#dc2626}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  .cols{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:10px}
+  .panel{background:#fff;border:1px solid #e5e8ef;border-radius:10px;padding:10px 12px;margin-bottom:10px}
+  .panel h2{font-size:12px;color:#5b6472;margin-bottom:8px}
+  pre{font:11px/1.7 ui-monospace,Menlo,monospace;background:#0f172a;color:#dbe4f3;border-radius:8px;padding:8px 10px;white-space:pre-wrap;word-break:break-all;max-height:150px;overflow-y:auto}
+  pre .nl{color:#f59e0b;font-weight:700}
+  pre .hl{background:#7c2d12;border-radius:3px;padding:0 2px}
+  .pkt{font:11px ui-monospace,Menlo,monospace;border:1px solid #e5e8ef;border-radius:8px;padding:6px 8px;margin-bottom:6px;color:#5b6472;white-space:pre-wrap;word-break:break-all}
+  .pkt.cur{border-color:#2563eb;background:#eff6ff;color:#1e2430}
+  .pkt.done{opacity:.45}
+  .pkt b{color:#2563eb}
+  .buf{font:12px ui-monospace,Menlo,monospace;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:8px 10px;min-height:44px;word-break:break-all}
+  .buf.empty{background:#f8fafc;border-color:#e5e8ef;color:#94a3b8}
+  .render{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 12px;font-size:16px;min-height:52px}
+  .render .cursor{display:inline-block;width:8px;height:18px;background:#16a34a;animation:blink .8s infinite;vertical-align:middle}
+  @keyframes blink{50%{opacity:0}}
+  .ev{font:11px ui-monospace,Menlo,monospace;padding:3px 6px;border-radius:5px;margin-bottom:4px}
+  .ev.delta{background:#eff6ff;color:#1d4ed8}
+  .ev.ping{background:#f2f4f9;color:#94a3b8}
+  .ev.done{background:#f0fdf4;color:#16a34a}
+  .log{font:11px/1.7 ui-monospace,Menlo,monospace;color:#5b6472;max-height:100px;overflow-y:auto}
+  .log div{border-bottom:1px dashed #eef1f7;padding:1px 0}
+  .abort{background:#fef2f2;border:1px solid #fecaca;border-radius:10px;padding:10px 12px;font-size:12.5px;color:#991b1b;display:none;margin-top:10px}
+  .state{display:inline-block;padding:3px 12px;border-radius:99px;font-size:12px;font-weight:700;background:#eff6ff;color:#2563eb}
+</style>
+</head>
+<body>
+<h1>📡 SSE 流式解析动画</h1>
+<div class="sub">逐个网络包喂入，观察 ①网络包 → ②buf 缓冲区攒半截事件 → ③按空行(⏎⏎)切分解析 → 逐字渲染。红色高亮 = 新到达的字节</div>
+<div class="btns">
+  <button id="b-next">📦 发送下一个包</button>
+  <button id="b-auto" class="gray">▶ 自动播放</button>
+  <button id="b-stop" class="stop">⏹ 停止生成</button>
+  <button id="b-reset" class="gray">↺ 重置</button>
+  <span class="state" id="state">等待数据…</span>
+</div>
+<div class="cols">
+  <div class="panel"><h2>① 网络包（⏎ = 换行符，事件以两个⏎即空行结束）</h2><div id="pkts"></div></div>
+  <div>
+    <div class="panel"><h2>② buf 缓冲区（前端代码里的那个字符串）</h2><div class="buf empty" id="buf">空</div></div>
+    <div class="panel"><h2>解析事件</h2><div id="events"></div></div>
+  </div>
+  <div>
+    <div class="panel"><h2>③ 渲染区（用户看到的）</h2><div class="render" id="render"><span class="cursor"></span></div></div>
+    <div class="panel"><h2>日志</h2><div class="log" id="log"></div></div>
+  </div>
+</div>
+<div class="abort" id="abort"></div>
+<script>
+(function(){
+  const PK=[
+    'data: {"type":"delta","text":"今天"}\n\ndata: {"type":"delta","text":"天气"}\n\n',
+    'data: {"type":"delta","text":"真"',
+    '}\n\n',
+    ': ping\n\n',
+    'data: {"type":"delta","text":"不错"}\n\ndata: {"type":"done",\n',
+    'data: "usage":{"in":120,"out":9}}\n\n'
+  ];
+  let i=0, buf="", text="", finished=false, aborted=false, timer=null;
+  const $=id=>document.getElementById(id);
+  function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;")}
+  function pretty(s){return esc(s).replace(/\n/g,'<span class="nl">⏎</span>\n')}
+  function log(m){const d=document.createElement("div");d.textContent="› "+m;$("log").prepend(d)}
+  function render(){
+    $("pkts").innerHTML=PK.map((p,k)=>{
+      const cls=k<i?(k===i-1?"cur":"done"):"";
+      return `<div class="pkt ${cls}"><b>包 ${k+1}</b>${k<i?pretty(p):"（未到达）"}</div>`;
+    }).join("");
+    $("buf").className="buf"+(buf?"":" empty");
+    $("buf").innerHTML=buf?pretty(buf):"空";
+    let out=esc(text);
+    if(aborted)out+='<span style="color:#dc2626"> ⏹[已中断]</span>';
+    out+='<span class="cursor"></span>';
+    $("render").innerHTML=out;
+  }
+  function handleEvent(ev){
+    const lines=ev.split("\n"),data=[];
+    lines.forEach(line=>{
+      if(line.startsWith(":")){$("events").innerHTML+=`<div class="ev ping">心跳 : ping → 忽略（防止中间设备超时断连）</div>`;log("收到心跳注释行，忽略");}
+      else if(line.startsWith("data:"))data.push(line.slice(5).replace(/^ /,"")); // 按 SSE 规范：去掉 data: 后的一个空格
+    });
+    if(!data.length)return;
+    const payload=data.join("\n");   // 多个 data: 行按换行拼接，才是这一个事件的完整载荷
+    try{
+      const o=JSON.parse(payload);
+      if(o.type==="delta"){text+=o.text;$("events").innerHTML+=`<div class="ev delta">data.delta → 渲染「${esc(o.text)}」</div>`;log(`delta: +「${o.text}」`);}
+      else if(o.type==="done"){
+        finished=true;$("events").innerHTML+=`<div class="ev done">data.done → 结束，usage: in=${o.usage.in} out=${o.usage.out}（照常计量入库）</div>`;
+        log(data.length>1?`done 事件由 ${data.length} 行 data: 拼接而成 → 按换行连接后才是完整 JSON；流结束`:"done 事件 → 流结束");
+        $("state").textContent="✅ 已完成";
+      }
+    }catch(e){log("⚠️ JSON 解析失败（不该发生：说明切分逻辑有 bug）");}
+  }
+  function step(){
+    if(finished||aborted||i>=PK.length)return;
+    const pkt=PK[i];i++;
+    buf+=pkt;
+    log(`收到包 ${i}（${pkt.length} 字节）→ 追加进 buf`);
+    const parts=buf.split("\n\n");
+    buf=parts.pop();                       // 最后一段可能是半截事件，留下轮
+    parts.forEach(ev=>handleEvent(ev));
+    if(!finished&&!aborted)$("state").textContent=buf?"⏳ buf 攒着半截事件，等下一个包":"流式传输中…";
+    render();
+  }
+  function stopAuto(){if(timer){clearInterval(timer);timer=null;$("b-auto").textContent="▶ 自动播放";}}
+  $("b-next").onclick=()=>{stopAuto();step();};
+  $("b-auto").onclick=()=>{if(timer){stopAuto();return;}$("b-auto").textContent="⏸ 暂停";timer=setInterval(()=>{if(finished||aborted||i>=PK.length)stopAuto();else step();},800);};
+  $("b-stop").onclick=()=>{
+    stopAuto();
+    if(finished||aborted)return;
+    aborted=true;$("state").textContent="⏹ 已中断";
+    const box=$("abort");box.style.display="block";
+    box.innerHTML=`<b>⏹ 停止生成 · 双端取消链：</b>① 前端 AbortController.abort()，fetch 抛 AbortError，保留已渲染内容<br>② 后端 res.on('close') 触发 → AbortSignal 透传 → <b>取消上游 LLM 请求（止血省钱）</b><br>③ 已产生 token 照常计量入库，消息标记 aborted，可从此处重新生成`;
+    log("用户点停止 → abort() → 后端取消上游 → 已渲染内容保留");
+    render();
+  };
+  $("b-reset").onclick=()=>{stopAuto();i=0;buf="";text="";finished=false;aborted=false;$("events").innerHTML="";$("log").innerHTML="";$("abort").style.display="none";$("state").textContent="等待数据…";log("已重置。注意观察：网络包边界 ≠ 事件边界，buf 负责对齐");render();};
+  log("已重置。注意观察：网络包边界 ≠ 事件边界，buf 负责对齐");
+  render();
+})();
+</script>
+</body>
+</html>

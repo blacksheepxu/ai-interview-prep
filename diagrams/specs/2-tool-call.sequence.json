@@ -1,0 +1,182 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "一次 Tool Call 的完整数据流",
+    "quality_profile": "showcase",
+    "viewBox": [
+      760,
+      640
+    ],
+    "animation": "trace"
+  },
+  "participants": [
+    {
+      "id": "ctx",
+      "type": "database",
+      "label": "上下文",
+      "sublabel": "messages 列表"
+    },
+    {
+      "id": "app",
+      "type": "backend",
+      "label": "业务代码",
+      "sublabel": "agent loop"
+    },
+    {
+      "id": "llm",
+      "type": "cloud",
+      "label": "LLM",
+      "sublabel": "模型推理"
+    },
+    {
+      "id": "tool",
+      "type": "external",
+      "label": "工具函数",
+      "sublabel": "本地执行"
+    }
+  ],
+  "messages": [
+    {
+      "id": "read-ctx",
+      "from": "ctx",
+      "to": "app",
+      "y": 172,
+      "label": "读 messages + tools",
+      "variant": "dashed"
+    },
+    {
+      "id": "ask-llm",
+      "from": "app",
+      "to": "llm",
+      "y": 216,
+      "label": "messages + tools schema",
+      "variant": "emphasis"
+    },
+    {
+      "id": "intent",
+      "from": "llm",
+      "to": "app",
+      "y": 260,
+      "label": "tool_calls [{id, name, arguments}]",
+      "variant": "return",
+      "note": "只是意图——模型不执行工具"
+    },
+    {
+      "id": "run",
+      "from": "app",
+      "to": "tool",
+      "y": 306,
+      "label": "解析 arguments → 执行",
+      "variant": "emphasis",
+      "note": "arguments 可能非法 → 回传错误重试"
+    },
+    {
+      "id": "result",
+      "from": "tool",
+      "to": "app",
+      "y": 350,
+      "label": "结果 JSON",
+      "variant": "return"
+    },
+    {
+      "id": "fill",
+      "from": "app",
+      "to": "ctx",
+      "y": 394,
+      "label": "追加 assistant + role=tool 消息",
+      "variant": "dashed"
+    },
+    {
+      "id": "ask-again",
+      "from": "app",
+      "to": "llm",
+      "y": 438,
+      "label": "带着工具结果再问一轮",
+      "variant": "emphasis"
+    },
+    {
+      "id": "decide",
+      "from": "llm",
+      "to": "app",
+      "y": 482,
+      "label": "继续调工具 或 最终回答",
+      "variant": "return"
+    },
+    {
+      "id": "save",
+      "from": "app",
+      "to": "ctx",
+      "y": 526,
+      "label": "追加最终回答",
+      "variant": "dashed"
+    }
+  ],
+  "activations": [
+    {
+      "participant": "ctx",
+      "from": 166,
+      "to": 198,
+      "type": "database"
+    },
+    {
+      "participant": "app",
+      "from": 166,
+      "to": 532,
+      "type": "backend"
+    },
+    {
+      "participant": "llm",
+      "from": 210,
+      "to": 266,
+      "type": "cloud"
+    },
+    {
+      "participant": "tool",
+      "from": 300,
+      "to": 356,
+      "type": "external"
+    },
+    {
+      "participant": "llm",
+      "from": 432,
+      "to": 488,
+      "type": "cloud"
+    },
+    {
+      "participant": "ctx",
+      "from": 388,
+      "to": 532,
+      "type": "database"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "数据流要点",
+      "items": [
+        "tools 以 JSON Schema 随请求发送",
+        "模型输出只是「意图」，不是执行",
+        "执行与回填都发生在业务代码里"
+      ]
+    },
+    {
+      "dot": "orange",
+      "title": "流式细节",
+      "items": [
+        "流式时 arguments 分片到达，按 index 拼接",
+        "finish_reason 之后才能解析",
+        "拼接期间前端显示「调用中…」占位"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "健壮性",
+      "items": [
+        "非法 arguments 回传错误让模型重试",
+        "tool_call_id 必须一一对应",
+        "步数上限防死循环"
+      ]
+    }
+  ]
+}

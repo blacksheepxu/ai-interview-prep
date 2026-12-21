@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  *{box-sizing:border-box;margin:0}
+  body{font:13.5px/1.65 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f6f7fb;color:#1e2430;padding:16px}
+  h1{font-size:16.5px;margin-bottom:4px}
+  .sub{color:#5b6472;font-size:12.5px;margin-bottom:12px}
+  .btns{display:flex;gap:9px;margin-bottom:14px;flex-wrap:wrap}
+  button{border:0;background:#2563eb;color:#fff;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer}
+  button.gray{background:#eef1f7;color:#1e2430}
+  button.warn{background:#f97316}
+  button.teal{background:#0d9488}
+  .panel{background:#fff;border:1px solid #e5e8ef;border-radius:10px;padding:12px 14px;margin-bottom:10px}
+  .panel h2{font-size:12px;color:#5b6472;margin-bottom:10px;font-weight:600}
+  .barwrap{position:relative;height:34px;background:#f1f5f9;border-radius:8px;overflow:hidden;display:flex;margin-top:18px}
+  .seg{height:100%;display:flex;align-items:center;justify-content:center;font-size:10px;color:#fff;white-space:nowrap;overflow:hidden;transition:width .4s;flex:none}
+  .seg.free{flex:1 1 0;min-width:0;background:repeating-linear-gradient(135deg,#f1f5f9,#f1f5f9 6px,#e8edf5 6px,#e8edf5 12px)}
+  .seg.sys{background:#3b82f6}.seg.tools{background:#8b5cf6}.seg.task{background:#14b8a6}
+  .seg.reserve{background:#cbd5e1;color:#475569}
+  .seg.user{background:#22c55e}.seg.asst{background:#64748b}.seg.tooljson{background:#f97316}
+  .seg.tooljson.stub{background:#fed7aa;color:#9a3412}
+  .seg.summary{background:#f59e0b;color:#451a03}
+  .thresh{position:absolute;top:-4px;bottom:-4px;width:2px;background:#dc2626;left:75%}
+  .thresh::after{content:"75% 触发线";position:absolute;top:-19px;left:-28px;font-size:10px;color:#dc2626;white-space:nowrap}
+  .legend{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:#5b6472;margin-top:8px}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:3px}
+  .stats{display:flex;gap:12px;flex-wrap:wrap;margin-top:4px}
+  .stat{background:#fbfcfe;border:1px solid #e5e8ef;border-radius:8px;padding:7px 13px;font-size:12px}
+  .stat b{display:block;font-size:16px;color:#2563eb}
+  .hist{font-size:12px}
+  .hist .item{display:flex;justify-content:space-between;gap:10px;padding:4px 8px;border-radius:6px;margin-bottom:3px;background:#f8fafc;border:1px solid #eef1f7}
+  .hist .item.summary{background:#fffbeb;border-color:#fcd34d;font-weight:700;color:#92400e}
+  .hist .item.stub{background:#fff7ed;border-color:#fed7aa}
+  .log{font:11px/1.7 ui-monospace,Menlo,monospace;color:#5b6472;max-height:150px;overflow-y:auto}
+  .log div{border-bottom:1px dashed #eef1f7;padding:1px 0}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media (max-width:720px){.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<h1>📏 上下文预算管理动画</h1>
+<div class="sub">窗口 8K token（128K 的缩小演示）：固定区 + 动态历史区。占用越过 75% 线就触发滚动压缩 —— 这条线同时保证下一次大工具结果（约 2K）放得下</div>
+<div class="btns">
+  <button id="b-user">＋ 用户消息 (~90)</button>
+  <button id="b-asst" class="gray">＋ 助手回复 (~175)</button>
+  <button id="b-json" class="warn">＋ 工具大JSON · 未治理 (~1200–2000)</button>
+  <button id="b-jsonext" class="teal">＋ 工具结果 · 已外置 (留 200)</button>
+  <button id="b-auto" class="gray">▶ 自动演示</button>
+  <button id="b-reset" class="gray">↺ 重置</button>
+</div>
+<div class="panel"><h2>上下文窗口占用（共 8,000 token，按真实比例显示）</h2>
+  <div class="barwrap" id="bar"></div>
+  <div class="legend">
+    <span><i style="background:#3b82f6"></i>系统提示 500</span><span><i style="background:#8b5cf6"></i>工具 schema 1,200</span>
+    <span><i style="background:#14b8a6"></i>当前任务 400</span>
+    <span><i style="background:#22c55e"></i>用户</span><span><i style="background:#64748b"></i>助手</span>
+    <span><i style="background:#f97316"></i>工具结果</span><span><i style="background:#fed7aa"></i>工具结果·已外置</span>
+    <span><i style="background:#f59e0b"></i>摘要</span>
+    <span><i style="background:#e8edf5"></i>空闲</span><span><i style="background:#cbd5e1"></i>输出预留 1,000</span>
+  </div>
+  <div class="stats">
+    <div class="stat"><b id="s-used">3,100</b>当前占用</div>
+    <div class="stat"><b id="s-pct">39%</b>占用率</div>
+    <div class="stat"><b id="s-comp">0</b>已压缩次数</div>
+    <div class="stat"><b id="s-saved">0</b>累计释放 token</div>
+  </div>
+</div>
+<div class="two">
+  <div class="panel"><h2>历史区明细（新在上）</h2><div class="hist" id="hist"></div></div>
+  <div class="panel"><h2>日志</h2><div class="log" id="log"></div></div>
+</div>
+<script>
+(function(){
+  const TOTAL=8000,SYS=500,TOOLS=1200,TASK=400,RESERVE=1000;
+  const FIXED=SYS+TOOLS+TASK+RESERVE,LIMIT=TOTAL*0.75,KEEP=2,STUB=200;
+  const KINDS={
+    user:{label:"用户消息",min:70,max:110,k:"user"},
+    asst:{label:"助手回复",min:130,max:220,k:"asst"},
+    jsonRaw:{label:"工具大JSON（未治理）",min:1200,max:2000,k:"tooljson"},
+    jsonExt:{label:"工具结果（已外置）",min:STUB,max:STUB,k:"tooljson",stub:true},
+  };
+  const SEQ=["b-user","b-asst","b-json","b-user","b-asst","b-user","b-json","b-json","b-jsonext","b-asst"];
+  let hist=[],comps=0,freed=0,timer=null,seqI=0;
+  const $=id=>document.getElementById(id);
+  const fmt=n=>n.toLocaleString();
+  function log(m){const d=document.createElement("div");d.textContent="› "+m;$("log").prepend(d);}
+  const histTok=()=>hist.reduce((n,h)=>n+h.t,0);
+  const used=()=>FIXED+histTok();
+  function compact(){
+    if(used()<=LIMIT)return;
+    const before=histTok();
+    log(`⚠️ 占用 ${fmt(used())} 越过 75% 线（${fmt(LIMIT)}）→ 滚动压缩`);
+    // 1) 最近 KEEP 条保留原文；更早的内容（含上一条摘要）合并成一条新摘要，放在历史最前
+    const keep=hist.filter(h=>h.k!=="summary").slice(-KEEP);
+    const victims=hist.filter(h=>h.k==="summary"||keep.indexOf(h)<0);
+    if(victims.length){
+      const merged=victims.reduce((n,h)=>n+h.t,0);
+      const sm={k:"summary",label:"摘要",t:Math.round(merged*0.15)+60,merged:victims.length};
+      hist=[sm].concat(hist.filter(h=>victims.indexOf(h)<0));
+      log(`✂️ 较早的 ${victims.length} 条（${fmt(merged)} tok${victims.some(v=>v.k==="summary")?"，含上一条摘要":""}）→ 合并成 1 条摘要 ${sm.t} tok；最近 ${keep.length} 条保留原文`);
+    }
+    // 2) 还超线说明近期工具结果本身太大 → 截断外置
+    for(let guard=0;used()>LIMIT&&guard<20;guard++){
+      const big=hist.filter(h=>h.k==="tooljson"&&!h.stub).sort((a,b)=>b.t-a.t)[0];
+      if(!big)break;
+      const was=big.t;
+      big.stub=true;big.t=STUB;big.label=`工具结果（原文 ${fmt(was)} tok 已外置 → file_id）`;
+      log(`✂️ 压缩后仍超线：近期工具结果 ${fmt(was)} tok 过大 → 截断为 ${STUB} tok 摘要，原文存 file_id 可回查`);
+    }
+    const rel=before-histTok();
+    comps++;freed+=rel;
+    log(`✅ 历史 ${fmt(before)} → ${fmt(histTok())} tok，释放 ${fmt(rel)} tok；当前占用 ${fmt(used())}`);
+  }
+  function add(kind){
+    const k=KINDS[kind];
+    const t=k.min+Math.round(Math.random()*(k.max-k.min));
+    const item={k:k.k,t,stub:!!k.stub,label:k.label};
+    if(k.stub){
+      item.orig=t+800+Math.round(Math.random()*1200);
+      item.label=`工具结果（原文 ${fmt(item.orig)} tok 已外置 → file_id）`;
+      log(`＋工具结果 ${fmt(item.orig)} tok：进入历史前先外置，只留 ${t} tok 摘要`);
+    }else log(`＋${k.label} ${fmt(t)} tok`);
+    hist.push(item);
+    compact();render();
+  }
+  function render(){
+    const u=used();
+    const seg=(cls,t,txt)=>`<div class="seg ${cls}" style="width:${(t/TOTAL*100).toFixed(2)}%" title="${txt} ${fmt(t)} tok">${t>=300?fmt(t):""}</div>`;
+    let bar=seg("sys",SYS,"系统提示")+seg("tools",TOOLS,"工具 schema")+seg("task",TASK,"当前任务");
+    hist.forEach(x=>{bar+=seg(x.k==="summary"?"summary":x.k+(x.stub?" stub":""),x.t,x.label);});
+    bar+=`<div class="seg free"></div>`+seg("reserve",RESERVE,"输出预留")+`<div class="thresh"></div>`;
+    $("bar").innerHTML=bar;
+    $("s-used").textContent=fmt(u);
+    $("s-pct").textContent=Math.round(u/TOTAL*100)+"%";
+    $("s-pct").style.color=u>LIMIT?"#dc2626":"#2563eb";
+    $("s-comp").textContent=comps;
+    $("s-saved").textContent=fmt(freed);
+    $("hist").innerHTML=hist.slice().reverse().map(h=>
+      `<div class="item ${h.k==="summary"?"summary":h.stub?"stub":""}"><span>${h.k==="summary"?"📜 摘要（合并了 "+h.merged+" 条）":h.label}</span><span>${fmt(h.t)} tok</span></div>`).join("")
+      ||'<span style="color:#94a3b8">（空 —— 点上方按钮投喂消息）</span>';
+  }
+  const act=id=>{stopAuto();add(id.replace("b-",""));};
+  $("b-user").onclick=()=>act("b-user");
+  $("b-asst").onclick=()=>act("b-asst");
+  $("b-json").onclick=()=>act("b-jsonRaw");
+  $("b-jsonext").onclick=()=>act("b-jsonExt");
+  $("b-reset").onclick=()=>{stopAuto();hist=[];comps=0;freed=0;seqI=0;$("log").innerHTML="";log("已重置。固定区 3,100（系统提示 500 + 工具 schema 1,200 + 当前任务 400 + 输出预留 1,000），触发线 6,000（75%）");render();};
+  function stopAuto(){if(timer){clearInterval(timer);timer=null;seqI=0;$("b-auto").textContent="▶ 自动演示";}}
+  $("b-auto").onclick=()=>{
+    if(timer){stopAuto();return;}
+    if(!hist.length){$("log").innerHTML="";}
+    $("b-auto").textContent="⏸ 暂停";
+    timer=setInterval(()=>{ if(seqI>=SEQ.length){stopAuto();return;} add(SEQ[seqI++].replace("b-","")); },850);
+  };
+  log("已重置。固定区 3,100（系统提示 500 + 工具 schema 1,200 + 当前任务 400 + 输出预留 1,000），触发线 6,000（75%）");
+  render();
+})();
+</script>
+</body>
+</html>

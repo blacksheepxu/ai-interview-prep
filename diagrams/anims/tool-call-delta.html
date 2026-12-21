@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  *{box-sizing:border-box;margin:0}
+  body{font:13.5px/1.65 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f6f7fb;color:#1e2430;padding:16px}
+  h1{font-size:16.5px;margin-bottom:4px}
+  .sub{color:#5b6472;font-size:12.5px;margin-bottom:12px}
+  .btns{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+  button{border:0;background:#2563eb;color:#fff;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer}
+  button.gray{background:#eef1f7;color:#1e2430}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  .state{display:inline-block;padding:4px 14px;border-radius:99px;font-size:12.5px;font-weight:700;background:#eff6ff;color:#2563eb}
+  .state.confirm{background:#fffbeb;color:#b45309}
+  .state.done{background:#f0fdf4;color:#16a34a}
+  .cols{display:grid;grid-template-columns:1.1fr 1fr;gap:10px}
+  .panel{background:#fff;border:1px solid #e5e8ef;border-radius:10px;padding:10px 12px;margin-bottom:10px}
+  .panel h2{font-size:12px;color:#5b6472;margin-bottom:8px}
+  .chunk{font:11px ui-monospace,Menlo,monospace;border:1px solid #e5e8ef;border-radius:8px;padding:5px 8px;margin-bottom:5px;color:#5b6472;word-break:break-all}
+  .chunk.cur{border-color:#2563eb;background:#eff6ff;color:#1e2430}
+  .chunk.done{opacity:.5}
+  .chunk .fr{color:#dc2626;font-weight:700}
+  .slot{border:1px solid #e5e8ef;border-radius:10px;padding:10px 12px;margin-bottom:8px}
+  .slot h3{font-size:13px;margin-bottom:4px}
+  .slot .meta{font-size:11px;color:#5b6472;margin-bottom:4px}
+  .slot .bufb{font:12px ui-monospace,Menlo,monospace;background:#0f172a;color:#dbe4f3;border-radius:7px;padding:6px 9px;word-break:break-all}
+  .slot .bufb .new{background:#7c2d12;border-radius:3px;padding:0 2px}
+  .slot.ok{border-color:#bbf7d0;background:#f0fdf4}
+  .parsed{font:11.5px ui-monospace,Menlo,monospace;background:#f8fafc;border-radius:7px;padding:6px 9px;margin-top:6px;white-space:pre-wrap}
+  .result{margin-top:6px;font-size:12px;color:#16a34a;font-weight:600}
+  .log{font:11px/1.7 ui-monospace,Menlo,monospace;color:#5b6472;max-height:96px;overflow-y:auto}
+  .log div{border-bottom:1px dashed #eef1f7;padding:1px 0}
+  .note{background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:7px 10px;font-size:12px;margin-top:8px}
+</style>
+</head>
+<body>
+<h1>🔧 Tool Call 分片拼接动画</h1>
+<div class="sub">流式模式下 tool_calls 的 arguments 分片到达、按 index 分桶拼接。逐 chunk 喂入，看 buf 交错增长，finish_reason 后才完整解析并执行</div>
+<div class="btns">
+  <button id="b-next">📦 下一个 chunk</button>
+  <button id="b-auto" class="gray">▶ 自动播放</button>
+  <button id="b-reset" class="gray">↺ 重置</button>
+  <span class="state" id="state">等待分片…</span>
+</div>
+<div class="cols">
+  <div>
+    <div class="panel"><h2>① 原始 chunk 流（SSE 里的 delta）</h2><div id="chunks"></div></div>
+    <div class="panel"><h2>日志</h2><div class="log" id="log"></div></div>
+  </div>
+  <div>
+    <div class="panel"><h2>② pending Map（按 index 分桶拼接）</h2><div id="slots"></div></div>
+    <div class="panel"><h2>③ 解析与执行（finish_reason 之后才能做）</h2><div id="parsed"><span style="color:#94a3b8;font-size:12px">拼接中：半截 JSON 可以做部分解析用来预览，但不能当执行依据 —— 等到 finish_reason 再完整解析</span></div>
+      <div class="note" id="uinode">🖥️ 前端占位卡片：显示「正在调用工具…」，<b>绝不把半截 JSON 渲染给用户</b></div></div>
+  </div>
+</div>
+<script>
+(function(){
+  const CHUNKS=[
+    {d:[{i:0,id:"call_1",name:"get_weather",args:""}]},
+    {d:[{i:0,args:'{"ci'}]},
+    {d:[{i:0,args:'ty": "上海"}'}]},
+    {d:[{i:1,id:"call_2",name:"get_time",args:'{"tz":'}]},
+    {d:[{i:1,args:'"Asia/Sh'}]},
+    {d:[{i:1,args:'anghai"}'}]},
+    {finish:"tool_calls"}
+  ];
+  const RESULT={get_weather:'26°C · 晴',get_time:'14:32 (Asia/Shanghai)'};
+  let i=0, pend={}, mark=null, finished=false, executed=false, timer=null;
+  const $=id=>document.getElementById(id);
+  function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;")}
+  function log(m){const d=document.createElement("div");d.textContent="› "+m;$("log").prepend(d)}
+  function slotHtml(p,isNew){
+    const cur=pend[p];const disp=esc(cur.buf);
+    const marked=isNew&&cur.buf.length>=isNew.len
+      ? disp.slice(0,isNew.len)+'<span class="new">'+disp.slice(isNew.len)+'</span>'
+      : disp||( '<span style="color:#475569">（空）</span>');
+    return `<div class="slot ${executed?"ok":""}"><h3>index ${p} · ${esc(cur.name||"(名字未到达…)")}</h3>
+      <div class="meta">id: ${esc(cur.id||"?")} · buf 长度 ${cur.buf.length}</div>
+      <div class="bufb">${marked||"（空）"}</div>
+      ${executed&&cur.parsed?`<div class="parsed">JSON.parse ✓\n${esc(JSON.stringify(cur.parsed,null,1))}</div><div class="result">✓ 执行 ${esc(cur.name)}(${esc(JSON.stringify(cur.parsed))}) → ${esc(RESULT[cur.name])}</div>`:""}
+    </div>`;
+  }
+  function render(){
+    $("chunks").innerHTML=CHUNKS.map((c,k)=>{
+      const cls=k<i?(k===i-1?"cur":"done"):"";
+      let body;
+      if(c.finish)body=`finish_reason: <span class="fr">${c.finish}</span>`;
+      else{const t=c.d[0];body=`index:${t.i} ${t.id?"id:"+t.id+" ":""}${t.name?"name:"+t.name+" ":""}${t.args!==undefined?`arguments +=' <b>${esc(t.args)}</b>'`:""}`}
+      return `<div class="chunk ${cls}">chunk#${k+1}  ${body}</div>`;
+    }).join("");
+    $("slots").innerHTML=Object.keys(pend).length
+      ? Object.keys(pend).map(p=>slotHtml(p,mark&&mark.i===p?mark:null)).join("")   // mark 保留到下一个 chunk，高亮才看得见
+      :'<span style="color:#94a3b8;font-size:12px">（空 —— 首个分片到达后按 index 建桶）</span>';
+    const st=$("state");
+    if(executed){st.textContent="✅ 执行完成";st.className="state done";}
+    else if(finished){st.textContent="⏸ 拼接完成，解析执行中";st.className="state confirm";}
+    else if(Object.keys(pend).length){st.textContent="📞 调用中…（占位卡片，勿渲染半截 JSON）";}
+  }
+  function step(){
+    if(finished&&executed)return;
+    if(i>=CHUNKS.length)return;
+    const c=CHUNKS[i];i++;
+    if(c.finish){
+      finished=true;
+      log(`收到 finish_reason=${c.finish} → 拼接结束，开始 JSON.parse`);
+      Object.keys(pend).forEach(k=>{
+        try{pend[k].parsed=JSON.parse(pend[k].buf);log(`index ${k}: parse ✓ ${pend[k].buf}`);}
+        catch(e){log(`index ${k}: parse ✗ ${e.message} → 把错误作为 tool 结果回传，让模型自纠`);}
+      });
+      setTimeout(()=>{executed=true;
+        $("uinode").innerHTML="🖥️ 占位卡片状态机：调用中… → 参数确认 → <b>完成（结果可展开）</b>";
+        log("执行完成。注意：拼接期间用户只看到「正在调用…」占位");render();},500);
+    }else{
+      mark=null;   // 只高亮最新到达的那个分片
+      c.d.forEach(t=>{
+        if(!pend[t.i])pend[t.i]={i:t.i,id:t.id,name:t.name,buf:""};
+        if(t.id)pend[t.i].id=t.id;
+        if(t.name)pend[t.i].name=t.name;
+        if(t.args){const oldLen=pend[t.i].buf.length;pend[t.i].buf+=t.args;mark={i:String(t.i),len:oldLen};
+          log(`index ${t.i}: buf += '${t.args}'（长度 ${pend[t.i].buf.length}）`);}
+      });
+    }
+    render();
+  }
+  $("b-next").onclick=()=>{stopAuto();step();};
+  $("b-reset").onclick=()=>{stopAuto();i=0;pend={};finished=false;executed=false;$("log").innerHTML="";$("parsed").innerHTML='<span style="color:#94a3b8;font-size:12px">拼接中：半截 JSON 可以做部分解析用来预览，但不能当执行依据 —— 等到 finish_reason 再完整解析</span>';$("uinode").innerHTML='🖥️ 前端占位卡片：显示「正在调用工具…」，<b>绝不把半截 JSON 渲染给用户</b>';$("state").textContent="等待分片…";$("state").className="state";log("已重置");render();};
+  function stopAuto(){if(timer){clearInterval(timer);timer=null;$("b-auto").textContent="▶ 自动播放";}}
+  $("b-auto").onclick=()=>{if(timer){stopAuto();return;}$("b-auto").textContent="⏸ 暂停";timer=setInterval(()=>{if(executed)stopAuto();else step();},750);};
+  log("已重置。观察两个并行调用（index 0/1）的分片如何交错到达");
+  render();
+})();
+</script>
+</body>
+</html>

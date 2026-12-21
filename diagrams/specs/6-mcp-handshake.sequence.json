@@ -1,0 +1,169 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "MCP 握手与工具调用的完整旅程",
+    "quality_profile": "showcase",
+    "animation": "trace",
+    "viewBox": [
+      780,
+      620
+    ]
+  },
+  "participants": [
+    {
+      "id": "server",
+      "type": "external",
+      "label": "MCP Server",
+      "sublabel": "工具提供方"
+    },
+    {
+      "id": "app",
+      "type": "backend",
+      "label": "AI 应用 Host",
+      "sublabel": "agent 运行时"
+    },
+    {
+      "id": "model",
+      "type": "cloud",
+      "label": "LLM",
+      "sublabel": "只认 function calling"
+    }
+  ],
+  "messages": [
+    {
+      "id": "init",
+      "from": "app",
+      "to": "server",
+      "y": 172,
+      "label": "initialize(协议版本, capabilities)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "init-ok",
+      "from": "server",
+      "to": "app",
+      "y": 214,
+      "label": "capabilities + initialize result",
+      "variant": "return"
+    },
+    {
+      "id": "list",
+      "from": "app",
+      "to": "server",
+      "y": 256,
+      "label": "tools/list",
+      "variant": "emphasis"
+    },
+    {
+      "id": "schemas",
+      "from": "server",
+      "to": "app",
+      "y": 298,
+      "label": "工具 schema 列表",
+      "variant": "return"
+    },
+    {
+      "id": "tofc",
+      "from": "app",
+      "to": "model",
+      "y": 340,
+      "label": "tools 转为 function calling 参数",
+      "variant": "dashed",
+      "note": "模型不知道 MCP 的存在"
+    },
+    {
+      "id": "intent",
+      "from": "model",
+      "to": "app",
+      "y": 382,
+      "label": "tool_calls: get_weather({city:上海})",
+      "variant": "return"
+    },
+    {
+      "id": "call",
+      "from": "app",
+      "to": "server",
+      "y": 424,
+      "label": "tools/call(name, arguments)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "result",
+      "from": "server",
+      "to": "app",
+      "y": 466,
+      "label": "执行结果 JSON",
+      "variant": "return"
+    },
+    {
+      "id": "backfill",
+      "from": "app",
+      "to": "model",
+      "y": 508,
+      "label": "role=tool 回填 → 继续推理",
+      "variant": "emphasis"
+    }
+  ],
+  "activations": [
+    {
+      "participant": "app",
+      "from": 166,
+      "to": 520,
+      "type": "backend"
+    },
+    {
+      "participant": "server",
+      "from": 166,
+      "to": 302,
+      "type": "external"
+    },
+    {
+      "participant": "model",
+      "from": 334,
+      "to": 388,
+      "type": "cloud"
+    },
+    {
+      "participant": "server",
+      "from": 418,
+      "to": 470,
+      "type": "external"
+    },
+    {
+      "participant": "model",
+      "from": 502,
+      "to": 514,
+      "type": "cloud"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "两层协议",
+      "items": [
+        "MCP 是 host↔server 的外设协议（JSON-RPC）",
+        "function calling 是模型↔host 的意图协议",
+        "MCP 工具最终经 function calling 呈现给模型"
+      ]
+    },
+    {
+      "dot": "orange",
+      "title": "传输选型",
+      "items": [
+        "stdio：本地子进程，零网络配置",
+        "Streamable HTTP：远程 server，处理 OAuth",
+        "旧 HTTP+SSE 传输已被取代"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "安全三坑",
+      "items": [
+        "Tool poisoning：描述里藏指令进模型上下文",
+        "Rug pull：批准后偷换工具描述",
+        "跨 server 混淆：操纵模型滥用别家工具"
+      ]
+    }
+  ]
+}

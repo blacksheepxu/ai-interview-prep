@@ -1,0 +1,251 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "RAG 全链路：离线入库 + 在线查询",
+    "quality_profile": "showcase",
+    "viewBox": [
+      1080,
+      720
+    ],
+    "views": [
+      {
+        "id": "offline",
+        "label": "离线入库链路",
+        "focus": [
+          "docs",
+          "parse",
+          "chunk",
+          "embed",
+          "vstore"
+        ],
+        "note": "文档从原始形态到可检索的向量索引。"
+      },
+      {
+        "id": "online",
+        "label": "在线查询链路",
+        "focus": [
+          "query",
+          "rewrite",
+          "retrieve",
+          "rerank",
+          "gen",
+          "answer"
+        ],
+        "note": "一个问题如何变成带引用的回答。"
+      },
+      {
+        "id": "permission",
+        "label": "权限边界",
+        "focus": [
+          "vstore",
+          "retrieve"
+        ],
+        "note": "权限 filter 必须发生在检索时，而不是检索后。"
+      }
+    ],
+    "animation": "trace"
+  },
+  "stages": [
+    {
+      "label": "文档源"
+    },
+    {
+      "label": "离线管道"
+    },
+    {
+      "label": "知识库"
+    },
+    {
+      "label": "在线检索"
+    },
+    {
+      "label": "生成应答"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "docs",
+      "type": "database",
+      "label": "知识文档",
+      "sublabel": "PDF / HTML / Markdown",
+      "stage": 0,
+      "row": 0
+    },
+    {
+      "id": "parse",
+      "type": "backend",
+      "label": "解析",
+      "sublabel": "版面 · 表格 · OCR",
+      "stage": 1,
+      "row": 0
+    },
+    {
+      "id": "chunk",
+      "type": "backend",
+      "label": "切分",
+      "sublabel": "固定 / 递归 / 父子块",
+      "stage": 1,
+      "row": 2
+    },
+    {
+      "id": "embed",
+      "type": "backend",
+      "label": "Embedding",
+      "sublabel": "批量向量化",
+      "stage": 1,
+      "row": 4
+    },
+    {
+      "id": "vstore",
+      "type": "database",
+      "label": "向量索引",
+      "sublabel": "dense + BM25",
+      "tag": "元数据含权限标签",
+      "stage": 2,
+      "row": 2
+    },
+    {
+      "id": "query",
+      "type": "external",
+      "label": "用户问题",
+      "stage": 3,
+      "row": 0
+    },
+    {
+      "id": "rewrite",
+      "type": "backend",
+      "label": "改写 / 路由",
+      "sublabel": "multi-query · HyDE",
+      "stage": 3,
+      "row": 1
+    },
+    {
+      "id": "retrieve",
+      "type": "backend",
+      "label": "混合检索",
+      "tag": "权限 filter 在此！",
+      "stage": 3,
+      "row": 2
+    },
+    {
+      "id": "rerank",
+      "type": "backend",
+      "label": "rerank 精排",
+      "sublabel": "top-50 → top-5",
+      "stage": 3,
+      "row": 4
+    },
+    {
+      "id": "gen",
+      "type": "backend",
+      "label": "LLM 生成",
+      "sublabel": "仅根据材料回答",
+      "tag": "带引用",
+      "stage": 4,
+      "row": 2
+    },
+    {
+      "id": "answer",
+      "type": "frontend",
+      "label": "答案 + 引用来源",
+      "stage": 4,
+      "row": 4
+    }
+  ],
+  "flows": [
+    {
+      "id": "docs-parse",
+      "from": "docs",
+      "to": "parse",
+      "label": "原始文档",
+      "variant": "emphasis"
+    },
+    {
+      "id": "parse-chunk",
+      "from": "parse",
+      "to": "chunk",
+      "label": "清洗后文本"
+    },
+    {
+      "id": "chunk-embed",
+      "from": "chunk",
+      "to": "embed",
+      "label": "文本块"
+    },
+    {
+      "id": "embed-store",
+      "from": "embed",
+      "to": "vstore",
+      "label": "向量 + 元数据",
+      "variant": "emphasis"
+    },
+    {
+      "id": "query-rewrite",
+      "from": "query",
+      "to": "rewrite",
+      "label": "口语化问题"
+    },
+    {
+      "id": "rewrite-retrieve",
+      "from": "rewrite",
+      "to": "retrieve",
+      "label": "改写后 query"
+    },
+    {
+      "id": "store-retrieve",
+      "from": "vstore",
+      "to": "retrieve",
+      "label": "top-k 召回",
+      "variant": "emphasis"
+    },
+    {
+      "id": "retrieve-rerank",
+      "from": "retrieve",
+      "to": "rerank",
+      "label": "候选 50 条"
+    },
+    {
+      "id": "rerank-gen",
+      "from": "rerank",
+      "to": "gen",
+      "label": "精选 5 条 + 出处",
+      "variant": "emphasis"
+    },
+    {
+      "id": "gen-answer",
+      "from": "gen",
+      "to": "answer",
+      "label": "可溯源回答"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "两条链路",
+      "items": [
+        "离线入库与在线查询分离",
+        "向量索引是两条链路的汇合点",
+        "权限标签在入库时写入元数据"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "安全边界",
+      "items": [
+        "权限 filter 必须发生在检索时",
+        "后过滤可能让合法结果被挤出 top-k",
+        "这是安全问题，不是性能问题"
+      ]
+    },
+    {
+      "dot": "orange",
+      "title": "归因方法",
+      "items": [
+        "用户说答错，先手动重放检索",
+        "正确 chunk 不在 top-k → 检索问题",
+        "在 top-k 还答错 → 生成问题"
+      ]
+    }
+  ]
+}

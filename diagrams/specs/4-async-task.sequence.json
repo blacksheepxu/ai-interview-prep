@@ -1,0 +1,210 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "长耗时任务：受理与执行解耦",
+    "quality_profile": "showcase",
+    "viewBox": [
+      860,
+      780
+    ],
+    "animation": "trace"
+  },
+  "participants": [
+    {
+      "id": "front",
+      "type": "frontend",
+      "label": "前端",
+      "sublabel": "轮询 / SSE"
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "API 网关",
+      "sublabel": "受理入口"
+    },
+    {
+      "id": "queue",
+      "type": "messagebus",
+      "label": "任务队列",
+      "sublabel": "BullMQ / Celery"
+    },
+    {
+      "id": "worker",
+      "type": "backend",
+      "label": "Worker",
+      "sublabel": "后台消费"
+    },
+    {
+      "id": "store",
+      "type": "database",
+      "label": "Redis / DB",
+      "sublabel": "任务状态机"
+    }
+  ],
+  "messages": [
+    {
+      "id": "submit",
+      "from": "front",
+      "to": "api",
+      "y": 172,
+      "label": "POST /documents + 文件",
+      "variant": "emphasis"
+    },
+    {
+      "id": "ack",
+      "from": "api",
+      "to": "front",
+      "y": 214,
+      "label": "202 Accepted + task_id",
+      "variant": "return",
+      "note": "HTTP 绝不挂着等"
+    },
+    {
+      "id": "enqueue",
+      "from": "api",
+      "to": "queue",
+      "y": 256,
+      "label": "任务消息入队",
+      "variant": "emphasis"
+    },
+    {
+      "id": "deliver",
+      "from": "queue",
+      "to": "worker",
+      "y": 318,
+      "label": "领取任务",
+      "variant": "emphasis"
+    },
+    {
+      "id": "progress",
+      "from": "worker",
+      "to": "store",
+      "y": 360,
+      "label": "进度写 Redis",
+      "variant": "dashed",
+      "note": "task_id → {status, progress}"
+    },
+    {
+      "id": "poll",
+      "from": "front",
+      "to": "api",
+      "y": 422,
+      "label": "GET /tasks/{id} 或 SSE 订阅",
+      "variant": "default"
+    },
+    {
+      "id": "read",
+      "from": "api",
+      "to": "store",
+      "y": 464,
+      "label": "读进度"
+    },
+    {
+      "id": "state",
+      "from": "store",
+      "to": "api",
+      "y": 506,
+      "label": "running · 60%",
+      "variant": "return"
+    },
+    {
+      "id": "respond",
+      "from": "api",
+      "to": "front",
+      "y": 548,
+      "label": "进度 / 最终结果",
+      "variant": "return"
+    },
+    {
+      "id": "finish",
+      "from": "worker",
+      "to": "store",
+      "y": 590,
+      "label": "终态 done（幂等）",
+      "variant": "emphasis"
+    },
+    {
+      "id": "dead",
+      "from": "worker",
+      "to": "queue",
+      "y": 632,
+      "label": "失败 → 退避重试 / 死信队列",
+      "variant": "dashed",
+      "note": "重试 N 次后告警人工介入"
+    }
+  ],
+  "activations": [
+    {
+      "participant": "front",
+      "from": 166,
+      "to": 560,
+      "type": "frontend"
+    },
+    {
+      "participant": "api",
+      "from": 166,
+      "to": 268,
+      "type": "backend"
+    },
+    {
+      "participant": "queue",
+      "from": 250,
+      "to": 324,
+      "type": "messagebus"
+    },
+    {
+      "participant": "worker",
+      "from": 312,
+      "to": 646,
+      "type": "backend"
+    },
+    {
+      "participant": "store",
+      "from": 354,
+      "to": 600,
+      "type": "database"
+    },
+    {
+      "participant": "api",
+      "from": 416,
+      "to": 554,
+      "type": "backend"
+    },
+    {
+      "participant": "queue",
+      "from": 626,
+      "to": 646,
+      "type": "messagebus"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "受理与执行解耦",
+      "items": [
+        "请求只负责受理：202 + task_id",
+        "长任务在后台 Worker 消费",
+        "前端绝不等待分钟级任务"
+      ]
+    },
+    {
+      "dot": "orange",
+      "title": "任务状态机",
+      "items": [
+        "queued → running → done | failed | dead",
+        "进度实时可查（轮询或订阅）",
+        "断点续跑靠块级进度记录"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "失败处理",
+      "items": [
+        "退避重试 N 次",
+        "之后进死信队列 + 告警",
+        "幂等键防重复提交"
+      ]
+    }
+  ]
+}

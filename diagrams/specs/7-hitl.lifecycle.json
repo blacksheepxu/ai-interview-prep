@@ -1,0 +1,197 @@
+{
+  "schema_version": 1,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "HITL：危险工具审批的生命周期",
+    "quality_profile": "standard",
+    "animation": "trace",
+    "viewBox": [
+      980,
+      700
+    ],
+    "views": [
+      {
+        "id": "approval-loop",
+        "label": "审批闭环",
+        "focus": [
+          "running",
+          "ask",
+          "wait",
+          "rejected"
+        ],
+        "note": "拦截、挂起、批准/拒绝、恢复的完整闭环。"
+      }
+    ]
+  },
+  "lanes": [
+    {
+      "id": "main",
+      "label": "执行主链"
+    },
+    {
+      "id": "gate",
+      "label": "人工审批"
+    }
+  ],
+  "states": [
+    {
+      "id": "running",
+      "type": "active",
+      "label": "执行中",
+      "sublabel": "agent 循环",
+      "lane": "main",
+      "col": 0,
+      "step": "01"
+    },
+    {
+      "id": "ask",
+      "type": "decision",
+      "label": "请求调用工具",
+      "sublabel": "先判定：是否危险操作",
+      "lane": "main",
+      "col": 1,
+      "step": "02"
+    },
+    {
+      "id": "completed",
+      "type": "success",
+      "label": "任务完成",
+      "sublabel": "退出循环",
+      "lane": "main",
+      "col": 4,
+      "step": "03"
+    },
+    {
+      "id": "rejected",
+      "type": "failure",
+      "label": "已拒绝",
+      "sublabel": "拒绝原因会回填",
+      "lane": "gate",
+      "col": 0,
+      "tag": "可恢复"
+    },
+    {
+      "id": "wait",
+      "type": "waiting",
+      "label": "待人工审批",
+      "sublabel": "checkpoint 已落库",
+      "lane": "gate",
+      "col": 2,
+      "tag": "超时策略：自动拒绝"
+    }
+  ],
+  "transitions": [
+    {
+      "id": "t1",
+      "from": "running",
+      "to": "ask",
+      "label": "模型发起工具调用",
+      "labelAt": [
+        171,
+        104
+      ]
+    },
+    {
+      "id": "t2",
+      "from": "ask",
+      "to": "wait",
+      "label": "危险 → 拦截并存档",
+      "variant": "security",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "channelY": 255
+    },
+    {
+      "id": "t3",
+      "from": "wait",
+      "to": "running",
+      "label": "批准 → 恢复执行",
+      "variant": "emphasis",
+      "fromSide": "left",
+      "toSide": "right"
+    },
+    {
+      "id": "t4",
+      "from": "wait",
+      "to": "rejected",
+      "label": "拒绝",
+      "variant": "security"
+    },
+    {
+      "id": "t5",
+      "from": "rejected",
+      "to": "running",
+      "label": "拒绝原因回填 → 模型换路径",
+      "variant": "dashed",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "via": [
+        [
+          402,
+          270
+        ],
+        [
+          94,
+          270
+        ]
+      ],
+      "labelAt": [
+        200,
+        296
+      ]
+    },
+    {
+      "id": "t6",
+      "from": "running",
+      "to": "completed",
+      "label": "任务完成 → 退出循环",
+      "variant": "emphasis",
+      "route": "top-channel",
+      "fromSide": "top",
+      "toSide": "top",
+      "channelY": 96,
+      "labelSegment": 1,
+      "labelDy": -14
+    },
+    {
+      "id": "t7",
+      "from": "ask",
+      "to": "running",
+      "label": "非危险 → 直接执行",
+      "variant": "dashed",
+      "labelAt": [
+        268,
+        82
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "挂起即持久化",
+      "items": [
+        "checkpoint 存完整 messages + 待审调用",
+        "恢复时校验步数与上下文版本",
+        "幂等键防重复执行副作用"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "拒绝也是输入",
+      "items": [
+        "拒绝不是异常：原因作为工具结果回填",
+        "模型看到原因后自己换路径",
+        "审批界面让用户填拒绝原因"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "超时策略",
+      "items": [
+        "挂起不能无限期：设 deadline",
+        "超时自动拒绝或升级上级",
+        "审批卡片展示工具名+参数+影响范围"
+      ]
+    }
+  ]
+}
