@@ -552,7 +552,7 @@
     const nav = e.target.closest("[data-nav]");
     if (nav) {
       const spec = nav.getAttribute("data-nav");
-      if (spec === "dash" || spec === "mock" || spec === "wrong" || spec === "iv") view = { type: spec };
+      if (spec === "dash" || spec === "mock" || spec === "wrong" || spec === "iv" || spec === "cram") view = { type: spec };
       if (spec === "mock" && mock && mock.finished) mock = null;   // 上一轮已结束：再进来（含「再来一轮」）直接开新一轮
       else if (spec.startsWith("guide:")) {
         const parts = spec.split("|");
