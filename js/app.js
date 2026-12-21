@@ -238,6 +238,7 @@
     if (p.tutorial) h += tutorialHtml(p.tutorial);
     if (low) h += `</div>`;
     h += `</div>`;
+    h += `</div>`;
     const editUrl = "https://github.com/blacksheepxu/ai-interview-prep/edit/main/js/data-" + g.id.replace("g", "guide") + ".js";
     h += `<div class="pc-foot"><a href="${editUrl}" target="_blank" rel="noopener">✏️ 内容有误？在 GitHub 上建议修改</a></div>`;
     h += `</div>`;
