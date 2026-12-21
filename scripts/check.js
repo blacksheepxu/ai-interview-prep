@@ -62,5 +62,9 @@ const shallow = tri.lv1.filter(id => {
   return !(deep[id] || p.tutorial || p.flow || dias[id] || /\[\[\w+\|/.test(txt) || (p.essentials || []).length >= 2);
 });
 if (shallow.length) throw new Error("必学点内容过薄: " + shallow.join(","));
-console.log(`   指南 ${guides.length} · 技能点 ${total} · 教程 ${tuts} · 重点精讲 ${Object.keys(deep).length} · 可视化 ${Object.keys(dias).length} · 题库 ${iv.questionSets.reduce((n, q) => n + q.questions.length, 0)} 题 · 红旗 ${iv.redflags.length} 条 · ①必学 ${tri.lv1.length} / ③了解即可 ${tri.lv3.length} / ②掌握其余 ${total - tri.lv1.length - tri.lv3.length}`);
+/* 跳转链接 [[pointId|文字]] 必须指向真实存在的技能点 */
+const jumps = [...JSON.stringify(global.window.APP_DATA).matchAll(/\[\[([\w-]+)\|/g)].map(m => m[1]);
+const badJump = [...new Set(jumps.filter(j => !seen.has(j)))];
+if (badJump.length) throw new Error("跳转链接指向不存在的技能点: " + badJump.join(","));
+console.log(`   指南 ${guides.length} · 技能点 ${total} · 教程 ${tuts} · 重点精讲 ${Object.keys(deep).length} · 可视化 ${Object.keys(dias).length} · 题库 ${iv.questionSets.reduce((n, q) => n + q.questions.length, 0)} 题 · 红旗 ${iv.redflags.length} 条 · ①必学 ${tri.lv1.length} / ③了解即可 ${tri.lv3.length} / ②掌握其余 ${total - tri.lv1.length - tri.lv3.length} · 跳转链接 ${jumps.length} 处全部有效`);
 guides.forEach(g => console.log(`   ${g.icon} ${g.title}: ${g.modules.length} 模块 / ${g.modules.reduce((n, m) => n + m.points.length, 0)} 点 / 自测 ${g.selftest.length} 条`));
