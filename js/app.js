@@ -123,7 +123,8 @@
     const lvCount = k => allPoints.filter(x => lv(x.p.id) === k).length;
     const pct = total ? Math.round(done / total * 100) : 0;
     let h = `<div class="hero"><h1>📚 AI 岗位面试复习中心</h1>
-      <p>Agent 工程师 · AI 全栈开发工程师 — ${total} 个技能点 · ${deepCount} 个🎓重点精讲 · ${tutCount} 个📘教程 · ${diaCount} 张📈图表 · ${animCount} 个🎬动画 · 题库与面试官评分 · ①必学 ${lvCount(1)} / ③了解即可 ${lvCount(3)}</p></div>`;
+      <p>Agent 工程师 · AI 全栈开发工程师 — ${total} 个技能点 · ${deepCount} 个🎓重点精讲 · ${tutCount} 个📘教程 · ${diaCount} 张📈图表 · ${animCount} 个🎬动画 · 题库与面试官评分 · ①必学 ${lvCount(1)} / ③了解即可 ${lvCount(3)}</p>
+      <p class="route">🧭 建议路线（8~13 天）：① 通读 ①必学 ${lvCount(1)} 点（2~3 天）→ ② 教程 + 🎓精讲亲手过（3~5 天）→ ③ 🎯自测清错题（2~3 天）→ ④ 🎙给自己打一次分（1~2 天）· 细节见下方「总复习路径」</p></div>`;
     h += `<div class="stat-row">
       <div class="stat-card"><b>${done}<span style="font-size:14px;color:var(--ink2)"> / ${total}</span></b><span>已掌握技能点</span><div class="bar"><i style="width:${pct}%"></i></div></div>
       <div class="stat-card"><b>${deepCount}</b><span>🎓 重点精讲</span></div>
@@ -240,7 +241,10 @@
     h += `</div>`;
     h += `</div>`;
     const editUrl = "https://github.com/blacksheepxu/ai-interview-prep/edit/main/js/data-" + g.id.replace("g", "guide") + ".js";
-    h += `<div class="pc-foot"><a href="${editUrl}" target="_blank" rel="noopener">✏️ 内容有误？在 GitHub 上建议修改</a></div>`;
+    const pts = g.modules.flatMap(m => m.points), pi = pts.findIndex(x => x.id === p.id);
+    const modOf = pt => g.modules.find(m => m.points.includes(pt));
+    const pn = (pt, dir) => pt ? `<a data-nav="guide:${g.id}|mod:${modOf(pt).id}|pt:${pt.id}">${dir} ${esc(pt.code)} ${esc(pt.title.length > 10 ? pt.title.slice(0, 10) + "…" : pt.title)}</a>` : "<span></span>";
+    h += `<div class="pc-foot">${pn(pts[pi - 1], "←")}<a class="pf-edit" href="${editUrl}" target="_blank" rel="noopener">✏️ 建议修改</a>${pn(pts[pi + 1], "→")}</div>`;
     h += `</div>`;
     return h;
   }
@@ -334,7 +338,7 @@
     if (pools.deep) pool = pool.filter(x => DEEP[x.p.id]);
     if (pools.unlearned) pool = pool.filter(x => !store.learned[x.p.id]);
     if (!pool.length) pool = allPoints;
-    mock = { ids: shuffle(pool).slice(0, count).map(x => x.p.id), idx: 0, right: [], wrongNow: [], start: Date.now(), qStart: Date.now(), revealed: false };
+    mock = { ids: shuffle(pool).slice(0, count).map(x => x.p.id), idx: 0, right: [], wrongNow: [], fuzzyNow: [], start: Date.now(), qStart: Date.now(), revealed: false };
     startMockTimer();
     renderMock();
   }
@@ -355,9 +359,9 @@
           <div class="stat-card"><b>${mock.right.length}/${total}</b><span>答对</span><div class="bar"><i style="width:${total ? mock.right.length / total * 100 : 0}%"></i></div></div>
           <div class="stat-card"><b>${mockElapsed()}</b><span>用时</span></div>
           <div class="stat-card"><b>${mock.wrongNow.length}</b><span>已进错题本</span></div></div>
-        ${mock.wrongNow.length ? `<div class="sec-title">本次答错（已加入错题本，点击跳转复习）</div>` + mock.wrongNow.map(pid => {
+        ${mock.wrongNow.length ? `<div class="sec-title">本次答错 / 模糊（已加入错题本，点击跳转复习）</div>` + mock.wrongNow.map(pid => {
           const x = pointById[pid];
-          return `<div class="qa" style="cursor:pointer" data-nav="guide:${x.g.id}|mod:${x.m.id}|pt:${pid}"><div class="q">${esc(x.p.code)} · ${esc(x.p.title)}</div></div>`;
+          return `<div class="qa" style="cursor:pointer" data-nav="guide:${x.g.id}|mod:${x.m.id}|pt:${pid}"><div class="q">${mock.fuzzyNow.includes(pid) ? `<span style="color:var(--warn)">🤔 </span>` : ""}${x.g.icon} ${esc(x.p.code)} · ${esc(x.p.title)}</div></div>`;
         }).join("") : `<div class="note">💡 全部答对，错题本没有新增。</div>`}
         <div style="margin-top:14px;display:flex;gap:10px">
           <button class="reveal-btn" data-nav="mock">再来一轮</button>
@@ -369,15 +373,16 @@
     const x = pointById[pid];
     const p = x.p;
     let h = `<div class="guide-head"><h1>🎯 模拟自测 · 第 ${mock.idx + 1} / ${mock.ids.length} 题</h1>
-      <div class="tagline">⏱ <span id="mock-timer">${mockElapsed()}</span> · 答对 ${mock.right.length} · 答错 ${mock.wrongNow.length} · <span class="jump" style="cursor:pointer;color:var(--warn)" id="mock-quit">放弃本轮</span></div></div>
+      <div class="tagline">⏱ <span id="mock-timer">${mockElapsed()}</span> · 答对 ${mock.right.length} · 答错/模糊 ${mock.wrongNow.length} · <span class="jump" style="cursor:pointer;color:var(--warn)" id="mock-quit">放弃本轮</span></div></div>
       <div class="point-card"><div class="pc-head"><span class="code-chip">${esc(p.code)}</span><h3>${esc(p.title)}</h3></div>`;
     if (mock.revealed) {
       h += `<div class="pc-full"><div class="oneliner"><b>一句话版</b> · ${fmt(p.oneliner)}</div>`;
       (p.essentials || []).slice(0, 4).forEach(e => { h += `<ul class="essentials"><li>${fmt(e)}</li></ul>`; });
       (p.followups || []).slice(0, 1).forEach(f => { h += `<div class="qa"><div class="q">${fmt(f.q)}</div><div class="a">${fmt(f.a)}</div></div>`; });
-      h += `<div class="sec-title">你刚才答对了吗？（如实评价才会进步）</div>
-        <div style="display:flex;gap:10px">
+      h += `<div class="sec-title">你刚才答对了吗？（如实评价才会进步；「模糊」也会进错题本）</div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
           <button class="reveal-btn" style="border-color:var(--ok);color:var(--ok)" data-grade="wrong">❌ 不会 / 答错</button>
+          <button class="reveal-btn" style="border-color:var(--warn);color:var(--warn)" data-grade="fuzzy">🤔 有点模糊</button>
           <button class="reveal-btn" style="border-color:var(--ok);color:var(--ok)" data-grade="right" id="g-right">✅ 掌握了</button>
         </div></div>`;
     } else {
@@ -414,7 +419,7 @@
         const x = pointById[pid];
         if (!x) return "";
         const w = store.wrong[pid];
-        return `<div class="qa"><div class="q" style="cursor:pointer" data-nav="guide:${x.g.id}|mod:${x.m.id}|pt:${pid}">${esc(x.p.code)} · ${esc(x.p.title)} <span style="color:var(--warn);font-weight:400">（错 ${w.n} 次）</span></div>
+        return `<div class="qa"><div class="q" style="cursor:pointer" data-nav="guide:${x.g.id}|mod:${x.m.id}|pt:${pid}">${x.g.icon} ${esc(x.p.code)} · ${esc(x.p.title)} <span style="color:var(--warn);font-weight:400">（错 ${w.n} 次）</span></div>
           <div class="a">${fmt(x.p.oneliner)}</div>
           <div style="margin-top:8px"><button class="link-btn" data-wrong-ok="${pid}">✓ 已掌握，移出</button>
           <button class="link-btn" data-nav="guide:${x.g.id}|mod:${x.m.id}|pt:${pid}">→ 去复习</button></div></div>`;
@@ -532,13 +537,14 @@
 
   /* ---------- 模拟自测交互 ---------- */
   const mockCfg = { count: 10, pool: "all" };
-  function mockGrade(right) {
+  function mockGrade(kind) {
     const pid = mock.ids[mock.idx];
-    if (right) {
+    if (kind === "right") {
       mock.right.push(pid);
       if (store.wrong[pid]) { delete store.wrong[pid]; save(); }
     } else {
       mock.wrongNow.push(pid);
+      if (kind === "fuzzy") mock.fuzzyNow.push(pid);
       store.wrong[pid] = store.wrong[pid] ? { n: store.wrong[pid].n + 1, ts: Date.now() } : { n: 1, ts: Date.now() };
       save();
     }
@@ -601,7 +607,7 @@
     if (e.target.closest("#mock-go")) { startMock(mockCfg.count, { must: mockCfg.pool === "must", deep: mockCfg.pool === "deep", unlearned: mockCfg.pool === "unlearned" }); return; }
     if (e.target.closest("#mock-reveal")) { mock.revealed = true; renderMock(); return; }
     const gr = e.target.closest("[data-grade]");
-    if (gr) { mockGrade(gr.getAttribute("data-grade") === "right"); return; }
+    if (gr) { mockGrade(gr.getAttribute("data-grade")); return; }
     if (e.target.closest("#mock-quit")) { mock = null; clearInterval(mockTimer); render(); return; }
     /* 错题本 */
     const wok = e.target.closest("[data-wrong-ok]");

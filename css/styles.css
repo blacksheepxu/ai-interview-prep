@@ -49,6 +49,7 @@ main{flex:1;min-width:0;padding:26px 34px 120px;max-width:1020px;margin:0 auto}
   border-radius:16px;padding:28px 32px;margin-bottom:22px}
 .hero h1{margin:0 0 6px;font-size:24px}
 .hero p{margin:0;opacity:.9;font-size:14px}
+.hero .route{margin:10px 0 0;opacity:.95;font-size:13px}
 .stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:22px}
 .stat-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);
   padding:16px 18px;box-shadow:var(--shadow)}
@@ -188,12 +189,15 @@ table.tbl th{background:#f2f4f9;font-size:12.5px;color:var(--ink2)}
 .cram-item .code-chip{flex:none;margin-top:2px}
 .cram-line{font-size:13.5px;color:var(--ink2);margin-top:3px;line-height:1.6}
 .cram-mod{font-size:12px;color:var(--ink2);font-weight:400}
-.pc-foot{margin-top:14px;padding-top:10px;border-top:1px dashed var(--line);text-align:right}
-.pc-foot a{font-size:12px;color:var(--ink2);text-decoration:none}
+.pc-foot{margin-top:14px;padding-top:10px;border-top:1px dashed var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px}
+.pc-foot a{font-size:12px;color:var(--ink2);text-decoration:none;cursor:pointer;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc-foot .pf-edit{flex:none}
 .pc-foot a:hover{color:var(--accent)}
 
 @media (max-width:900px){
-  .layout{flex-direction:column}
+  .layout{flex-direction:column;align-items:stretch}   /* 覆盖桌面的 flex-start：列方向下 main 须撑满，否则被宽内容收缩包裹撑破页面 */
+  main{max-width:100%}
+  main code{overflow-wrap:anywhere}
   .sidebar{position:fixed;z-index:80;top:61px;left:0;bottom:0;width:280px;height:auto;max-height:none;
     background:var(--panel);transform:translateX(-105%);transition:transform .25s;border-right:1px solid var(--line);box-shadow:var(--shadow)}
   body.drawer-open .sidebar{transform:none}
