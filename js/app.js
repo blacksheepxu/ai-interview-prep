@@ -561,6 +561,7 @@
         if (parts[2] && parts[2].startsWith("pt:")) { jumpTo(parts[2].slice(3)); return; }
       }
       render();
+      document.body.classList.remove("drawer-open");   // 移动端：选中导航项后收起抽屉
       if (view.mod) requestAnimationFrame(() => { const el = document.getElementById("mod-" + view.mod); if (el) el.scrollIntoView({ block: "start" }); view.mod = null; });
       return;
     }
@@ -630,6 +631,7 @@
     }
     if (e.target.closest("#print-btn") || e.target.closest("#cram-print")) { window.print(); return; }
     if (e.target.closest("#menu-btn")) { document.body.classList.toggle("drawer-open"); return; }
+    if (e.target.closest("#drawer-mask")) { document.body.classList.remove("drawer-open"); return; }   // 点遮罩收起抽屉
   });
 
   document.addEventListener("change", e => {
