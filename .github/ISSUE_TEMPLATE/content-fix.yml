@@ -1,0 +1,36 @@
+name: 内容纠错 / 内容建议
+description: 指出技能点、教程、题库内容的错误、遗漏或改进建议
+labels: ["content"]
+body:
+  - type: dropdown
+    id: guide
+    attributes:
+      label: 位置
+      description: 内容在哪一部分？
+      options:
+        - 指南① LLM 基础与 Prompt
+        - 指南② Agent 工程
+        - 指南③ AI 全栈工程
+        - 重点精讲 / 教程
+        - 面试官模式 / 题库
+        - 可视化图表
+        - 其他
+    validations:
+      required: true
+  - type: input
+    id: point
+    attributes:
+      label: 技能点编号
+      description: 卡片左上角的编号，如 C1 / A2（整页问题可留空）
+  - type: textarea
+    id: problem
+    attributes:
+      label: 问题描述
+      description: 哪里不对 / 缺什么？请尽量引用原文
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: 建议改法
+      description: 如果有，请给出你认为正确的说法或补充内容

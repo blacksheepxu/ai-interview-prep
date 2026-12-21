@@ -44,6 +44,7 @@
     if (view.type === "mock") return "#/mock";
     if (view.type === "wrong") return "#/wrong";
     if (view.type === "iv") return "#/iv";
+    if (view.type === "cram") return "#/cram";
     if (view.type === "guide") return view.mod ? "#/g/" + view.id + "/" + view.mod : "#/g/" + view.id;
     if (view.type === "point") return "#/p/" + view.pid;
     return "#/";
@@ -54,6 +55,7 @@
     if (p[0] === "mock") return { type: "mock" };
     if (p[0] === "wrong") return { type: "wrong" };
     if (p[0] === "iv") return { type: "iv" };
+    if (p[0] === "cram") return { type: "cram" };
     if (p[0] === "p" && p[1]) { const x = pointById[p[1]]; return x ? { type: "point", pid: p[1] } : { type: "dash" }; }
     if (p[0] === "g" && p[1]) return GUIDES.some(g => g.id === p[1]) ? { type: "guide", id: p[1], mod: p[2] || null } : { type: "dash" };
     return { type: "dash" };
@@ -86,6 +88,7 @@
     h += sideItem("mock", "🎯 模拟自测", "");
     h += sideItem("wrong", "📋 错题本", wrongN ? String(wrongN) : "");
     h += sideItem("iv", "🎙 面试官模式", "");
+    h += sideItem("cram", "⚡ 考前速览", "");
     h += `<div class="side-guide">📖 复习指南</div>`;
     GUIDES.forEach(g => {
       const total = g.modules.reduce((n, m) => n + m.points.length, 0);
@@ -102,7 +105,7 @@
     nav.innerHTML = h;
   }
   function sideItem(key, label, cnt) {
-    const map = { dash: "dash", mock: "mock", wrong: "wrong", iv: "iv" };
+    const map = { dash: "dash", mock: "mock", wrong: "wrong", iv: "iv", cram: "cram" };
     let active = false;
     if (map[key]) active = view.type === map[key];
     else if (view.type === "guide") { const id = key.split(":")[1]; active = view.id === id && !view.mod; }
@@ -131,6 +134,7 @@
       <div class="guide-card" data-nav="mock"><h3>🎯 模拟自测</h3><p>随机抽题计时作答，答错自动进错题本</p></div>
       <div class="guide-card" data-nav="wrong"><h3>📋 错题本（${Object.keys(store.wrong).length}）</h3><p>集中复习答错的知识点</p></div>
       <div class="guide-card" data-nav="iv"><h3>🎙 面试官模式</h3><p>逐模块评分 + 红旗清单 → 加权总分与 Hire/No Hire 建议</p></div>
+      <div class="guide-card" data-nav="cram"><h3>⚡ 考前速览</h3><p>①必学 ${lvCount(1)} 点的一句话答案，一页过完，可打印</p></div>
     </div></div>`;
     h += `<div class="panel"><h2>① ② ③ 重要度分级（先学什么、学到多深）</h2><ul class="essentials">
       <li><b>① 必学（${lvCount(1)} 个）</b>：这两个岗位的面试里高频出现，或者做这份工作必须会用——答不上是硬伤，优先学</li>
@@ -233,7 +237,10 @@
     }
     if (p.tutorial) h += tutorialHtml(p.tutorial);
     if (low) h += `</div>`;
-    h += `</div></div></div>`;
+    h += `</div>`;
+    const editUrl = "https://github.com/blacksheepxu/ai-interview-prep/edit/main/js/data-" + g.id.replace("g", "guide") + ".js";
+    h += `<div class="pc-foot"><a href="${editUrl}" target="_blank" rel="noopener">✏️ 内容有误？在 GitHub 上建议修改</a></div>`;
+    h += `</div>`;
     return h;
   }
 
@@ -294,6 +301,26 @@
         <div class="pc-head"><span style="${accVar(g.accent)}" class="code-chip">${esc(p.code)}</span>
         <h3>${esc(p.title)}</h3><span class="cnt" style="font-size:12px;color:var(--ink2)">${g.icon} ${esc(m.code)} 模块</span></div>
         ${p.oneliner ? `<div style="font-size:13.5px;color:var(--ink2);margin-top:8px">${fmt(p.oneliner.slice(0, 90))}${p.oneliner.length > 90 ? "…" : ""}</div>` : ""}</div>`;
+    });
+    setMain(h, null);
+  }
+
+  /* ---------- 考前速览 ---------- */
+  function renderCram() {
+    const must = allPoints.filter(x => lv(x.p.id) === 1);
+    let h = `<div class="guide-head"><h1>⚡ 考前速览 · ①必学 ${must.length} 点</h1>
+      <p>面试前最后一小时看这一页：每个必学技能点的一句话答案。要过一遍追问和要点，点编号进卡片。</p></div>`;
+    h += `<div class="panel"><button class="link-btn" id="cram-print">🖨 打印本页（随身带）</button></div>`;
+    GUIDES.forEach(g => {
+      const items = must.filter(x => x.g.id === g.id);
+      if (!items.length) return;
+      h += `<div class="panel" style="${accVar(g.accent)}"><h2>${g.icon} ${esc(g.title)}（${items.length}）</h2>`;
+      items.forEach(({ m, p }) => {
+        h += `<div class="cram-item"><span class="code-chip" style="${accVar(g.accent)}">${esc(p.code)}</span>
+          <div><b>${esc(p.title)}</b><span class="cram-mod"> · ${esc(m.code)} ${esc(m.title)}</span>
+          <div class="cram-line">${fmt(p.oneliner || "")}</div></div></div>`;
+      });
+      h += `</div>`;
     });
     setMain(h, null);
   }
@@ -485,6 +512,7 @@
     } else if (view.type === "mock") { mock ? renderMock() : renderMockConfig(); }
     else if (view.type === "wrong") renderWrong();
     else if (view.type === "iv") renderIV();
+    else if (view.type === "cram") renderCram();
     else if (view.type === "search") renderSearch(view.q);
     syncHash();
     window.scrollTo({ top: 0 });
@@ -599,7 +627,7 @@
       store.theme = store.theme === "dark" ? "light" : "dark";
       save(); applyTheme(); return;
     }
-    if (e.target.closest("#print-btn")) { window.print(); return; }
+    if (e.target.closest("#print-btn") || e.target.closest("#cram-print")) { window.print(); return; }
     if (e.target.closest("#menu-btn")) { document.body.classList.toggle("drawer-open"); return; }
   });
 

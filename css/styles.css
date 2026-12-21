@@ -182,6 +182,16 @@ table.tbl th{background:#f2f4f9;font-size:12.5px;color:var(--ink2)}
   border-radius:99px;width:42px;height:42px;font-size:17px;cursor:pointer;opacity:.85;box-shadow:var(--shadow)}
 .back-top:hover{opacity:1}
 
+/* ---------- 考前速览 / 卡片底部编辑链接 ---------- */
+.cram-item{display:flex;gap:10px;padding:11px 0;border-bottom:1px dashed var(--line);align-items:flex-start}
+.cram-item:last-child{border-bottom:0}
+.cram-item .code-chip{flex:none;margin-top:2px}
+.cram-line{font-size:13.5px;color:var(--ink2);margin-top:3px;line-height:1.6}
+.cram-mod{font-size:12px;color:var(--ink2);font-weight:400}
+.pc-foot{margin-top:14px;padding-top:10px;border-top:1px dashed var(--line);text-align:right}
+.pc-foot a{font-size:12px;color:var(--ink2);text-decoration:none}
+.pc-foot a:hover{color:var(--accent)}
+
 @media (max-width:900px){
   .layout{flex-direction:column}
   .sidebar{position:fixed;z-index:80;top:61px;left:0;bottom:0;width:280px;height:auto;max-height:none;
@@ -189,7 +199,7 @@ table.tbl th{background:#f2f4f9;font-size:12.5px;color:var(--ink2)}
   body.drawer-open .sidebar{transform:none}
   body.drawer-open .drawer-mask{display:block}
   main{padding:20px 16px 90px}
-  .search-wrap kbd{display:none}
+  .search-wrap kbd,.search-hint{display:none}
   .brand span{display:none}
 }
 .drawer-mask{display:none;position:fixed;inset:0;top:61px;background:rgba(10,15,30,.45);z-index:70}
@@ -198,6 +208,14 @@ table.tbl th{background:#f2f4f9;font-size:12.5px;color:var(--ink2)}
 .icon-btn:hover{border-color:var(--accent)}
 #menu-btn{display:none}
 @media (max-width:900px){#menu-btn{display:block}}
+@media (max-width:640px){
+  .topbar{gap:10px;padding:10px 12px}
+  #print-btn{display:none}          /* 速览页自带打印按钮，顶栏这里省空间 */
+  .search-wrap input{min-width:90px}
+  .mode-switch button{padding:7px 10px;font-size:12px;white-space:nowrap}
+  .brand{font-size:15px}
+  .sidebar,.drawer-mask{top:57px}   /* 与收紧后的顶栏高度对齐 */
+}
 
 /* ---------- 深色主题 ---------- */
 html[data-theme="dark"]{
@@ -235,7 +253,7 @@ html[data-theme="dark"] .reveal-btn:hover{background:var(--accent);color:#fff}
 
 /* ---------- 打印 ---------- */
 @media print{
-  .topbar,.sidebar,.back-top,.btns,.diagram-lazy,.drawer-mask,#drawer-mask{display:none!important}
+  .topbar,.sidebar,.back-top,.btns,.diagram-lazy,.drawer-mask,#drawer-mask,.pc-foot,.learn-toggle{display:none!important}
   .layout{display:block}
   main{max-width:100%;padding:0}
   .point-card,.panel{box-shadow:none;break-inside:avoid;page-break-inside:avoid}
