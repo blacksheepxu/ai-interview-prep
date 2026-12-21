@@ -143,6 +143,7 @@ details.deepdive summary::after{content:"收起 ▴";margin-left:auto;font-size:
 details.deepdive:not([open]) summary::after{content:"展开 ▾"}
 details.deepdive .tb{padding:2px 18px 16px}
 .badge.deep{color:#92400e;background:#fef3c7;border:1px solid #fcd34d}
+.badge.lv3{color:#475569;background:#f1f5f9;border:1px solid #e2e8f0}
 
 /* ---------- 代码 / 表格 / 注记 ---------- */
 pre.code{background:var(--code-bg);color:var(--code-ink);border-radius:10px;padding:14px 16px;
@@ -226,6 +227,7 @@ html[data-theme="dark"] details.deepdive .tb{color:var(--ink)}
 html[data-theme="dark"] .badge.deep{background:#2a2109;color:#fbbf24;border-color:#5a4a1a}
 html[data-theme="dark"] .badge.tut{background:#241a3d;color:#b9a3f5}
 html[data-theme="dark"] .badge.star{background:#2a2109;color:#fbbf24}
+html[data-theme="dark"] .badge.lv3{background:#232d45;color:#98a3b8;border-color:#28324a}
 html[data-theme="dark"] .diagram-lazy:hover{background:#1a2334}
 html[data-theme="dark"] .selftest label.done{color:#5a6478}
 html[data-theme="dark"] .reveal-btn{background:#161d2e}

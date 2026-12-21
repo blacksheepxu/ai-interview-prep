@@ -6,6 +6,8 @@
   const DIAGRAMS = DATA.diagrams || {};
   const DEEP = DATA.deepDives || {};
   const IV = DATA.interview || {};
+  const TRIAGE = DATA.triage || { lv1: [], lv3: [] };
+  const lv = id => TRIAGE.lv1.includes(id) ? 1 : TRIAGE.lv3.includes(id) ? 3 : 2;   // ① 必学 ② 掌握 ③ 了解即可
   const GUIDES = DATA.guides || [];
   const STORE_KEY = "aiprep-v1";
   const LS = window.localStorage;
@@ -115,9 +117,10 @@
     const deepCount = Object.keys(DEEP).length;
     const diaCount = Object.keys(DIAGRAMS).length;
     const animCount = Object.values(DIAGRAMS).filter(d => d.kind === "anim").length;
+    const lvCount = k => allPoints.filter(x => lv(x.p.id) === k).length;
     const pct = total ? Math.round(done / total * 100) : 0;
     let h = `<div class="hero"><h1>📚 AI 岗位面试复习中心</h1>
-      <p>Agent 工程师 · AI 全栈开发工程师 — ${total} 个技能点 · ${deepCount} 个🎓重点精讲 · ${tutCount} 个📘教程 · ${diaCount} 张📈图表 · ${animCount} 个🎬动画 · 题库与面试官评分</p></div>`;
+      <p>Agent 工程师 · AI 全栈开发工程师 — ${total} 个技能点 · ${deepCount} 个🎓重点精讲 · ${tutCount} 个📘教程 · ${diaCount} 张📈图表 · ${animCount} 个🎬动画 · 题库与面试官评分 · ①必学 ${lvCount(1)} / ③了解即可 ${lvCount(3)}</p></div>`;
     h += `<div class="stat-row">
       <div class="stat-card"><b>${done}<span style="font-size:14px;color:var(--ink2)"> / ${total}</span></b><span>已掌握技能点</span><div class="bar"><i style="width:${pct}%"></i></div></div>
       <div class="stat-card"><b>${deepCount}</b><span>🎓 重点精讲</span></div>
@@ -129,6 +132,11 @@
       <div class="guide-card" data-nav="wrong"><h3>📋 错题本（${Object.keys(store.wrong).length}）</h3><p>集中复习答错的知识点</p></div>
       <div class="guide-card" data-nav="iv"><h3>🎙 面试官模式</h3><p>逐模块评分 + 红旗清单 → 加权总分与 Hire/No Hire 建议</p></div>
     </div></div>`;
+    h += `<div class="panel"><h2>① ② ③ 重要度分级（先学什么、学到多深）</h2><ul class="essentials">
+      <li><b>① 必学（${lvCount(1)} 个）</b>：这两个岗位的面试里高频出现，或者做这份工作必须会用——答不上是硬伤，优先学</li>
+      <li><b>② 掌握（${lvCount(2)} 个）</b>：卡片上没有分级徽标的就是。常被问到「讲一下」的程度，按卡片现有篇幅学</li>
+      <li><b>③ 了解即可（${lvCount(3)} 个）</b>：这两个岗位很少深问（偏算法、基础设施或通用体验）。只看一句话版，详情默认折叠</li>
+      <li>分级依据：岗位面试出现频率 + 清单里的模块权重和红旗项。是经验判断，不是从真实 JD 统计出来的——和你的目标 JD 不符时按 JD 调整</li></ul></div>`;
     h += `<div class="panel"><h2>🎓 重点精讲导航（面试高频核心，优先吃透）</h2><table class="path">
       <tr><th>技能点</th><th>精讲主题</th><th>配套可视化</th></tr>`;
     Object.keys(DEEP).forEach(pid => {
@@ -152,7 +160,7 @@
     h += `</div>`;
     h += `<div class="panel"><h2>🗓 总复习路径（约 8~13 天）</h2><table class="path">
       <tr><th>阶段</th><th>时间</th><th>做什么</th></tr>
-      <tr><td>1. 通读</td><td>2~3 天</td><td>三份指南各读一遍，标记"答不出"的点</td></tr>
+      <tr><td>1. 通读</td><td>2~3 天</td><td>先过 ①必学（${lvCount(1)} 个），再过 ②掌握；③了解即可的只看一句话版</td></tr>
       <tr><td>2. 教程精读</td><td>3~5 天</td><td>核心教程 + 🎓重点精讲，代码亲手敲一遍，动画亲手玩一遍</td></tr>
       <tr><td>3. 自测</td><td>2~3 天</td><td>🎯模拟自测抽题 + 自测模式逐卡回忆；错题本清零</td></tr>
       <tr><td>4. 模拟</td><td>1~2 天</td><td>项目按 STAR 模板写稿背熟；🎙面试官模式给自己打一次分</td></tr></table></div>`;
@@ -160,7 +168,7 @@
       <li><b>学习模式</b>：完整内容 — 一句话版 → 要点展开 → 追问应对 → 🎓重点精讲 → 📘教程</li>
       <li><b>自测模式</b>：只显示标题，先回忆再揭晓；配合 🎯模拟自测 抽题更接近实战</li>
       <li>「✓ 掌握」与错题本自动保存本机；URL 会跟随位置，可收藏/分享具体卡片</li>
-      <li>⭐必考核心 / 🎓重点精讲 / 📈图表 / 🎬动画 在卡片头部有徽标，总览可直达</li></ul>
+      <li>①必学 / ③了解即可 / 🎓重点精讲 / 📈🎬可视化 在卡片头部有徽标，总览可直达</li></ul>
       <button class="link-btn" id="reset-progress">重置全部进度</button></div>`;
     setMain(h, null);
   }
@@ -173,7 +181,7 @@
       const d = m.points.filter(p => store.learned[p.id]).length;
       h += `<div class="mod" id="mod-${m.id}"><span class="code-chip" style="${accVar(g.accent)}">${esc(m.code)}</span>
         <h2>${esc(m.title)}</h2>${m.note ? `<span class="mod-note">${esc(m.note)}</span>` : ""}
-        <span class="mod-prog">${d}/${m.points.length} 已掌握</span></div>`;
+        <span class="mod-prog">${d}/${m.points.length} 已掌握${m.points.some(p => lv(p.id) === 1) ? ` · ①必学 ${m.points.filter(p => lv(p.id) === 1).length}` : ""}</span></div>`;
       m.points.forEach(p => { h += pointCard(p, g); });
     });
     h += `<div class="panel"><h2>✅ 本篇自测清单（合上文档能答出来才算过）</h2><div class="selftest">`;
@@ -191,7 +199,8 @@
     let h = `<div class="point-card" id="${p.id}">
       <div class="pc-head"><span class="code-chip" style="${accVar(g.accent)}">${esc(p.code)}</span>
         <h3>${esc(p.title)}</h3>
-        ${p.star ? `<span class="badge star">⭐ 必考核心</span>` : ""}
+        ${lv(p.id) === 1 ? `<span class="badge star">① 必学</span>` : ""}
+        ${lv(p.id) === 3 ? `<span class="badge lv3">③ 了解即可</span>` : ""}
         ${DEEP[p.id] ? `<span class="badge deep">🎓 重点精讲</span>` : ""}
         ${p.tutorial ? `<span class="badge tut">📘 含教程</span>` : ""}
         ${DIAGRAMS[p.id] ? `<span class="badge tut">${DIAGRAMS[p.id].kind === "anim" ? "🎬 交互动画" : "📈 交互图表"}</span>` : ""}
@@ -202,8 +211,10 @@
       h += `<div class="note" style="margin-top:12px">🎯 先不看解析：回忆「${esc(p.title)}」的一句话答案和展开要点，再点下方按钮对照。</div>
         <button class="reveal-btn" data-reveal="${p.id}">揭晓答案</button>`;
     }
-    h += `<div class="pc-full">`;
+    const low = lv(p.id) === 3 && store.mode !== "test";   // ③ 了解即可：学习模式下只留一句话版，其余默认折叠
+    h += `<div class="pc-full${store.mode === "test" ? " test-hidden" : ""}">`;   // 自测模式默认隐藏，点「揭晓答案」才显示
     if (p.oneliner) h += `<div class="oneliner"><b>一句话版</b> · ${fmt(p.oneliner)}</div>`;
+    if (low) h += `<button class="reveal-btn" data-reveal="${p.id}" data-shown="收起" data-hidden="展开详情">展开详情</button><div class="pc-more test-hidden">`;
     if (p.flow) h += flowHtml(p.flow);
     if (p.essentials && p.essentials.length) {
       h += `<div class="sec-title">要点展开</div><ul class="essentials">` + p.essentials.map(e => `<li>${fmt(e)}</li>`).join("") + `</ul>`;
@@ -221,6 +232,7 @@
       h += `</div></details>`;
     }
     if (p.tutorial) h += tutorialHtml(p.tutorial);
+    if (low) h += `</div>`;
     h += `</div></div></div>`;
     return h;
   }
@@ -290,7 +302,7 @@
   let mock = null, mockTimer = null;
   function startMock(count, pools) {
     let pool = allPoints;
-    if (pools.star) pool = pool.filter(x => x.p.star);
+    if (pools.must) pool = pool.filter(x => lv(x.p.id) === 1);
     if (pools.deep) pool = pool.filter(x => DEEP[x.p.id]);
     if (pools.unlearned) pool = pool.filter(x => !store.learned[x.p.id]);
     if (!pool.length) pool = allPoints;
@@ -356,7 +368,7 @@
       <div class="sec-title">题池（可叠加）</div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
         <button class="learn-toggle on" data-mp="all">全部</button>
-        <button class="learn-toggle" data-mp="star">⭐ 只抽必考核心</button>
+        <button class="learn-toggle" data-mp="must">① 只抽必学</button>
         <button class="learn-toggle" data-mp="deep">🎓 只抽精讲点</button>
         <button class="learn-toggle" data-mp="unlearned">只抽未掌握</button>
       </div>
@@ -512,6 +524,7 @@
     if (nav) {
       const spec = nav.getAttribute("data-nav");
       if (spec === "dash" || spec === "mock" || spec === "wrong" || spec === "iv") view = { type: spec };
+      if (spec === "mock" && mock && mock.finished) mock = null;   // 上一轮已结束：再进来（含「再来一轮」）直接开新一轮
       else if (spec.startsWith("guide:")) {
         const parts = spec.split("|");
         view = { type: "guide", id: parts[0].slice(6) };
@@ -535,9 +548,9 @@
     const rv = e.target.closest("[data-reveal]");
     if (rv) {
       const card = rv.closest(".point-card");
-      const full = card.querySelector(".pc-full");
-      const shown = full.classList.toggle("test-hidden") === false;
-      rv.textContent = shown ? "收起答案" : "揭晓答案";
+      const target = card.querySelector(".pc-more") || card.querySelector(".pc-full");   // ③ 的卡片只折叠一句话版之后的部分
+      const shown = target.classList.toggle("test-hidden") === false;
+      rv.textContent = shown ? (rv.dataset.shown || "收起答案") : (rv.dataset.hidden || "揭晓答案");
       return;
     }
     const lf = e.target.closest(".diagram-frame");
@@ -555,7 +568,7 @@
     if (mc) { mockCfg.count = +mc.getAttribute("data-mc"); document.querySelectorAll("[data-mc]").forEach(b => b.classList.toggle("on", b === mc)); return; }
     const mp = e.target.closest("[data-mp]");
     if (mp) { mockCfg.pool = mp.getAttribute("data-mp"); document.querySelectorAll("[data-mp]").forEach(b => b.classList.toggle("on", b === mp)); return; }
-    if (e.target.closest("#mock-go")) { startMock(mockCfg.count, { star: mockCfg.pool === "star", deep: mockCfg.pool === "deep", unlearned: mockCfg.pool === "unlearned" }); return; }
+    if (e.target.closest("#mock-go")) { startMock(mockCfg.count, { must: mockCfg.pool === "must", deep: mockCfg.pool === "deep", unlearned: mockCfg.pool === "unlearned" }); return; }
     if (e.target.closest("#mock-reveal")) { mock.revealed = true; renderMock(); return; }
     const gr = e.target.closest("[data-grade]");
     if (gr) { mockGrade(gr.getAttribute("data-grade") === "right"); return; }

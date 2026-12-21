@@ -27,7 +27,7 @@ window.APP_DATA.guides.push({
           oneliner: "AI 场景高频类型——SSE 事件的 union type、zod schema 与类型同源；泛型、类型收窄、工具类型（Pick/Omit/infer）。",
         },
         {
-          id: "g3a4", code: "A4", title: "流式 UI", star: true,
+          id: "g3a4", code: "A4", title: "流式 UI",
           oneliner: "用 fetch + ReadableStream 逐块读响应，按 SSE 格式切分事件、增量更新 state，AbortController 实现「停止生成」。",
           essentials: [
             "**为什么用 fetch 而不是 EventSource？** EventSource 只支持 GET、不能带 body/自定义 header（如 Authorization）",
@@ -98,7 +98,7 @@ window.APP_DATA.guides.push({
           oneliner: "统一错误结构 `{code, message, requestId}`、版本化（/v1/）、幂等键 header、OpenAPI 文档生成、消息列表用游标分页（created_at+id 游标，不用 offset）。",
         },
         {
-          id: "g3b3", code: "B3", title: "流式后端链路", star: true,
+          id: "g3b3", code: "B3", title: "流式后端链路",
           oneliner: "后端收到对话请求 → 转发 LLM 流式 API → 边收边解析边转发给前端 → 连接断开时取消上游 → 全程计量。",
           essentials: [
             "三个响应头缺一不可（Content-Type / Cache-Control / Connection）；某些反向代理（Nginx）要配 `proxy_buffering off` 才能真正流起来（高频实战坑）",
@@ -122,7 +122,7 @@ window.APP_DATA.guides.push({
           ],
         },
         {
-          id: "g3b5", code: "B5", title: "数据库设计（会话-消息表）", star: true,
+          id: "g3b5", code: "B5", title: "数据库设计（会话-消息表）",
           oneliner: "树形消息表（parent_id + variant）天然支持「重新生成/分叉」；content 用 JSONB 统一多形态消息；usage 每条落库支撑计费。",
           essentials: [
             "**树形而非线性**：`parent_id` 让「重新生成」变成插入兄弟节点（同 parent，variant+1），历史版本不丢；消息链 = 从叶子沿 parent 回溯到根",
@@ -142,7 +142,7 @@ window.APP_DATA.guides.push({
           oneliner: "会话上下文 Redis 缓存（避免每轮重建历史全查库）；限流计数器（INCR + EXPIRE）；注意缓存失效一致性。",
         },
         {
-          id: "g3b7", code: "B7", title: "异步任务设计", star: true,
+          id: "g3b7", code: "B7", title: "异步任务设计",
           oneliner: "把 HTTP 请求和任务执行解耦，请求只负责「受理」：POST 立即返回 202 + task_id，Worker 消费队列，前端轮询或订阅进度。",
           essentials: [
             "**必答细节**：任务状态机 `queued → running → done | failed | dead`；幂等（同一文件重复提交返回同一 task）；断点续跑（切分后逐块向量化，记录已完成的块）；死信队列 + 告警",
@@ -185,7 +185,7 @@ window.APP_DATA.guides.push({
           ],
         },
         {
-          id: "g3c2", code: "C2", title: "模型路由与降级", star: true,
+          id: "g3c2", code: "C2", title: "模型路由与降级",
           oneliner: "路由 = 按任务特征选模型（规则/分类器/置信度升级）；降级 = 主模型故障时的自动切换链，用户无感。",
           essentials: [
             "切换时的兼容性——不同模型行为有差异，prompt 和解析层要对多模型做兼容测试；故障期间在响应 header 打标（用了哪个模型）便于事后分析",
@@ -202,7 +202,7 @@ window.APP_DATA.guides.push({
           ] },
         },
         {
-          id: "g3c3", code: "C3", title: "流式协议细节（tool call 分片拼接）", star: true,
+          id: "g3c3", code: "C3", title: "流式协议细节（tool call 分片拼接）",
           oneliner: "流式模式下 tool_calls 的 arguments 按 index 分片到达，要在内存拼接，收到 finish_reason 才完整解析并执行；期间前端只显示「正在调用工具…」占位。",
           essentials: [
             "**不要**把半截参数流式渲染给用户（会闪现乱码）",
@@ -322,7 +322,7 @@ window.APP_DATA.guides.push({
       id: "g3f", code: "F", title: "系统设计与软技能",
       points: [
         {
-          id: "g3f1", code: "F1", title: "系统设计 8 步答题框架", star: true,
+          id: "g3f1", code: "F1", title: "系统设计 8 步答题框架",
           oneliner: "任何设计题都套：澄清需求 → 顶层架构 → 核心流程与兜底 → 模型选型 → 数据设计 → 评估与迭代 → 容量成本 → 风险清单。",
           essentials: [
             "第 6 步「评估与迭代」90% 候选人漏掉，讲了就领先",

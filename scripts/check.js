@@ -9,7 +9,8 @@ for (const f of ["data-guide1.js", "data-guide2.js", "data-guide3.js", "data-dee
 const { guides } = global.window.APP_DATA;
 if (guides.length !== 3) throw new Error("应有 3 份指南，实际 " + guides.length);
 const seen = new Set();
-let total = 0, tuts = 0, stars = 0;
+let total = 0, tuts = 0;
+const pointById = {};
 for (const g of guides) {
   if (!g.id || !g.title || !g.accent || !g.modules || !Array.isArray(g.selftest)) throw new Error(g.id + " 顶层字段缺失");
   for (const m of g.modules) {
@@ -18,10 +19,10 @@ for (const g of guides) {
     for (const p of m.points) {
       if (seen.has(p.id)) throw new Error("重复 point id: " + p.id);
       seen.add(p.id);
+      pointById[p.id] = p;
       for (const k of ["id", "code", "title", "oneliner"]) if (!p[k]) throw new Error(p.id + " 缺 " + k);
       for (const k of ["essentials", "followups"])
         if (p[k] !== undefined && !Array.isArray(p[k])) throw new Error(p.id + " 字段 " + k + " 存在时必须是数组");
-      if (p.star) stars++;
       if (p.tutorial) {
         tuts++;
         if (!p.tutorial.code || !p.tutorial.title || !Array.isArray(p.tutorial.blocks)) throw new Error(p.id + " tutorial 结构错误");
@@ -51,5 +52,15 @@ for (const role of Object.keys(iv.weights || {})) {
   for (const m of iv.weights[role]) if (!moduleIds.has(m.id)) throw new Error(`权重模块不存在: ${role}/${m.id}`);
 }
 if (!iv.redflags?.length || !iv.decision?.length || !iv.questionSets?.length) throw new Error("interview 数据不完整");
-console.log(`   指南 ${guides.length} · 技能点 ${total} · 教程 ${tuts} · 必考核心 ${stars} · 重点精讲 ${Object.keys(deep).length} · 可视化 ${Object.keys(dias).length} · 题库 ${iv.questionSets.reduce((n, q) => n + q.questions.length, 0)} 题 · 红旗 ${iv.redflags.length} 条`);
+const tri = global.window.APP_DATA.triage || { lv1: [], lv3: [] };
+for (const k of ["lv1", "lv3"]) for (const id of tri[k]) if (!seen.has(id)) throw new Error("分级引用了不存在的点: " + id);
+const both = tri.lv1.filter(id => tri.lv3.includes(id));
+if (both.length) throw new Error("同时属于必学和了解即可: " + both.join(","));
+// 必学点不能只有一句话：要有精讲 / 教程 / 流程图 / 可视化 / 跳转链接，或至少 2 条要点
+const shallow = tri.lv1.filter(id => {
+  const p = pointById[id], txt = [p.oneliner, ...(p.essentials || [])].join(" ");
+  return !(deep[id] || p.tutorial || p.flow || dias[id] || /\[\[\w+\|/.test(txt) || (p.essentials || []).length >= 2);
+});
+if (shallow.length) throw new Error("必学点内容过薄: " + shallow.join(","));
+console.log(`   指南 ${guides.length} · 技能点 ${total} · 教程 ${tuts} · 重点精讲 ${Object.keys(deep).length} · 可视化 ${Object.keys(dias).length} · 题库 ${iv.questionSets.reduce((n, q) => n + q.questions.length, 0)} 题 · 红旗 ${iv.redflags.length} 条 · ①必学 ${tri.lv1.length} / ③了解即可 ${tri.lv3.length} / ②掌握其余 ${total - tri.lv1.length - tri.lv3.length}`);
 guides.forEach(g => console.log(`   ${g.icon} ${g.title}: ${g.modules.length} 模块 / ${g.modules.reduce((n, m) => n + m.points.length, 0)} 点 / 自测 ${g.selftest.length} 条`));

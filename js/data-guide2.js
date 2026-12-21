@@ -11,7 +11,7 @@ window.APP_DATA.guides.push({
       id: "g2c", code: "C", title: "Agent 核心架构", note: "⭐ 核心重点",
       points: [
         {
-          id: "g2c1", code: "C1", title: "Agent Loop 本质", star: true,
+          id: "g2c1", code: "C1", title: "Agent Loop 本质",
           oneliner: "agent = 「LLM 在循环里反复调用工具直到任务完成」；和 chatbot 的区别是自主决策调用什么工具、循环多少次，和固定 workflow 的区别是路径由模型现场决定。",
           essentials: [
             "循环四步：①把当前上下文发给模型 → ②模型输出「我要调工具 X」或「任务完成，最终回答」→ ③执行工具，把结果回填上下文 → ④回到①",
@@ -39,7 +39,7 @@ window.APP_DATA.guides.push({
           },
         },
         {
-          id: "g2c2", code: "C2", title: "Function Calling 机制细节", star: true,
+          id: "g2c2", code: "C2", title: "Function Calling 机制细节",
           oneliner: "工具列表以 JSON Schema 随请求发给模型；模型在需要时输出结构化的「调用意图」；你的代码执行后把结果以 tool 消息回填，进入下一轮。",
           essentials: [
             "**并行工具调用**：模型一次输出多个 tool_calls，可并发执行后统一回填",
@@ -106,7 +106,7 @@ window.APP_DATA.guides.push({
           ],
         },
         {
-          id: "g2c6", code: "C6", title: "多 Agent 架构", star: true,
+          id: "g2c6", code: "C6", title: "多 Agent 架构",
           oneliner: "多 agent 的本质收益是**上下文隔离**（每个子 agent 有自己的窗口和工具集），代价是协调开销；默认用单 agent，拆分要有明确理由。",
           essentials: [
             "两种主流模式：**Supervisor/Orchestrator**（主 agent 接收任务 → 派发给子 agent → 汇总结果，子 agent 只拿到子任务描述）；**Handoff**（agent 之间直接移交控制权，如客服「售前 → 售后」）",
@@ -212,7 +212,7 @@ window.APP_DATA.guides.push({
           ],
         },
         {
-          id: "g2d6", code: "D6", title: "MCP 协议", star: true,
+          id: "g2d6", code: "D6", title: "MCP 协议",
           oneliner: "MCP 是「AI 应用的 USB-C」——一个开放协议，统一了模型应用（host）接入外部工具和数据源（server）的方式，底层是 JSON-RPC 2.0；它解决的是 M×N 集成问题（M 个应用 × N 个工具各自适配 → 各自只实现一次 MCP）。",
           essentials: [
             "与 function calling 的关系（必考）：function calling 是**模型层**能力（模型表达调用意图的格式）；MCP 是**应用层**协议（host 怎么发现工具、怎么传输调用、怎么接第三方 server）。MCP server 里的工具最终还是要通过 function calling 呈现给模型。**两者不是竞争关系，是不同层。**",
@@ -239,7 +239,7 @@ window.APP_DATA.guides.push({
         },
         {
           id: "g2d8", code: "D8", title: "自研 loop 能力",
-          oneliner: "直接回答「能」，然后白板写出教程 2-1 的骨架（循环 + tools spec + 执行回填 + 步数上限），主动补一句生产化要加的东西：参数解析容错、重试、tracing、限流。",
+          oneliner: "直接回答「能」，然后白板写出 [[g2c1|教程 2-1]] 的骨架（循环 + tools spec + 执行回填 + 步数上限），主动补一句生产化要加的东西：参数解析容错、重试、tracing、限流。",
         },
       ],
     },
@@ -306,7 +306,7 @@ window.APP_DATA.guides.push({
           ],
         },
         {
-          id: "g2e8", code: "E8", title: "RAG 评估与归因", star: true,
+          id: "g2e8", code: "E8", title: "RAG 评估与归因",
           oneliner: "检索指标看「正确 chunk 进没进 top-k、排多前」，生成指标看「忠于材料吗、答到点吗」；用户说答错了，先手动重放检索做归因。",
           essentials: [
             "检索层：hit rate@k（正确 chunk 进没进 top-k）、MRR（正确 chunk 排多前）",
@@ -400,7 +400,7 @@ window.APP_DATA.guides.push({
       id: "g2g", code: "G", title: "工程基础",
       points: [
         {
-          id: "g2g1", code: "G1", title: "Python / asyncio", star: true,
+          id: "g2g1", code: "G1", title: "Python / asyncio",
           oneliner: "LLM 应用 80% 的工程复杂度在 I/O 等待上，asyncio 是处理并发的核心；必须会 `gather` + `Semaphore` + 指数退避重试三件套。",
           essentials: [],
           tutorial: {
@@ -424,7 +424,7 @@ window.APP_DATA.guides.push({
           id: "g2g3", code: "G3", title: "HTTP 与流式",
           oneliner: "SSE 是单向服务器推送（`text/event-stream`，`data:` 行 + 空行分隔事件），基于普通 HTTP；WebSocket 是双向全双工。LLM 流式输出选 SSE：单向、自动重连语义、过代理友好。",
           essentials: [
-            "前端消费代码见指南③ 教程 3-1",
+            "前端消费代码见 [[g3a4|指南③ A4 的教程 3-1]]",
           ],
         },
         {
@@ -453,7 +453,7 @@ window.APP_DATA.guides.push({
       id: "g2h", code: "H", title: "项目深挖与软技能",
       points: [
         {
-          id: "g2h1", code: "H1", title: "项目讲述（STAR 模板）", star: true,
+          id: "g2h1", code: "H1", title: "项目讲述（STAR 模板）",
           oneliner: "每个项目准备 3 分钟版本 + 10 分钟深挖版本：情境任务 30 秒、行动 2 分钟、结果必须量化。",
           essentials: [
             "**S/T 情境任务**（30 秒）：业务问题 + 为什么需要 agent 方案（而非规则/workflow）",

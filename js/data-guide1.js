@@ -8,21 +8,18 @@ window.APP_DATA.guides.push({
   tagline: "公共必读 — Agent 工程师与 AI 全栈工程师岗位通用，两岗都必考",
   modules: [
     {
-      id: "g1a", code: "A", title: "LLM 基础知识", note: "必问",
+      id: "g1a", code: "A", title: "LLM 基础知识",
       points: [
         {
           id: "g1a1", code: "A1", title: "Transformer 基本原理",
           oneliner: "主流 LLM 是 Transformer 的 decoder-only 结构，本质是一个自回归的「下一个 token 预测器」，核心机制是自注意力（每个 token 按相关性加权读取上下文）。",
           essentials: [
-            "流程：文本 → tokenizer 切成 token ID → embedding 向量 → N 层 Transformer → 输出下一个 token 的概率分布 → 采样 → 拼回输入继续生成",
-            "每层两大组件：**多头自注意力**（让 token 之间交换信息）+ **FFN 前馈网络**（事实知识主要存储的地方）",
-            "注意力直觉：每个 token 产生 Q/K/V 三个向量——Q 是「我在找什么」，K 是「我是什么」，V 是「我能提供什么」；权重 = softmax(QKᵀ/√d)，输出 = 权重加权 V",
-            "位置信息靠 **RoPE（旋转位置编码）**：把相对位置「旋进」Q 和 K，训练长度外还能外推",
-            "**因果掩码**：每个位置只能看见自己左边的内容 → 训练时每个位置都是预测任务 → 并行效率高",
+            "流程：文本 → tokenizer 切成 token ID → embedding 向量 → N 层 Transformer → 输出下一个 token 的概率分布 → 采样 → 拼回输入继续生成。**一次只生成一个 token**（自回归）",
+            "三个名词，面试讲清一句话即可、不要求写公式：**注意力**——让每个 token 按相关性加权读取上下文；**因果掩码**——每个位置只能看到左边的内容，所以模型只能往后写；**位置编码**——让模型知道 token 的先后顺序",
+            "对工程最有用的推论：每生成一个 token 都要和**全部历史**算注意力 → 这是 KV cache、prompt caching、「上下文越长越贵越慢」的共同根源（见教程 1-1 和下方重点精讲）",
           ],
           followups: [
-            { q: "为什么主流 LLM 都是 decoder-only？", a: "①训练信号密度高，每个 token 都有监督信号；②结构简单、scaling 友好；③天然适配 KV cache 和 in-context learning。" },
-            { q: "KV cache 是什么？", a: "见下方教程 1-1：缓存历史 token 的 K/V，每步只算新 token，是自回归生成能跑起来的关键。" },
+            { q: "KV cache 是什么？", a: "缓存历史 token 的 K/V，每步只算新 token，是自回归生成能跑起来的关键——见下方教程 1-1。" },
           ],
           tutorial: {
             code: "1-1", title: "注意力与 KV cache", tag: "复杂前置 · 必读",
@@ -66,7 +63,7 @@ window.APP_DATA.guides.push({
           },
         },
         {
-          id: "g1a3", code: "A3", title: "上下文窗口管理", star: true,
+          id: "g1a3", code: "A3", title: "上下文窗口管理",
           oneliner: "上下文窗口是模型单次能「看见」的 token 上限；而且塞得越满效果越差，所以要主动管理而不是无脑堆。",
           essentials: [
             "窗口大小从 128K 到 1M+ 不等，但**有效利用远小于标称值**",
@@ -118,7 +115,7 @@ window.APP_DATA.guides.push({
           ],
         },
         {
-          id: "g1a7", code: "A7", title: "结构化输出", star: true,
+          id: "g1a7", code: "A7", title: "结构化输出",
           oneliner: "让模型稳定输出 JSON 有三层保障：API 级约束（JSON mode / schema 受限解码）> prompt 层约束 > 工程层校验重试兜底。",
           essentials: [
             "**API 级**：JSON mode（保证合法 JSON）、structured output（给定 JSON Schema，解码时约束）——优先用",
@@ -231,7 +228,7 @@ window.APP_DATA.guides.push({
           ],
         },
         {
-          id: "g1b5", code: "B5", title: "Prompt 注入防护", star: true,
+          id: "g1b5", code: "B5", title: "Prompt 注入防护",
           oneliner: "注入 = 数据被当成指令执行；单靠 prompt 层防不住，要「分层防御」——指令数据隔离、权限兜底、输出过滤、危险操作人工审批。",
           essentials: [
             "**架构层（最有效）**：最小权限工具设计——就算被注入，工具也干不出大坏事（只读工具、白名单、金额上限、危险操作要人工确认）",

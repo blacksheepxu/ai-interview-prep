@@ -91,3 +91,10 @@ window.APP_DATA.interview = {
     },
   ],
 };
+
+/* 重要度分级（① lv1 必学 / ② 未列出=掌握 / ③ lv3 了解即可）
+   依据：Agent / AI 全栈岗的面试出现频率 + 清单的模块权重与红旗项。经验判断，按目标 JD 可改。 */
+window.APP_DATA.triage = {
+  lv1: ["g1a2", "g1a3", "g1a7", "g1a9", "g1a11", "g1b5", "g2c1", "g2c2", "g2c3", "g2c6", "g2c11", "g2d6", "g2d8", "g2e2", "g2e8", "g2f1", "g2f4", "g2g1", "g2g3", "g2h1", "g3a4", "g3a5", "g3b3", "g3b5", "g3b7", "g3c2", "g3c3", "g3f1", "g3f2"],
+  lv3: ["g1a8", "g1b6", "g2d2", "g2d3", "g2d4", "g2d7", "g2e7", "g2g7", "g2h5", "g3a8", "g3a9", "g3b9", "g3c6", "g3c7", "g3e3", "g3e4"],
+};
